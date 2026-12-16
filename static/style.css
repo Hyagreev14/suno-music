@@ -205,3 +205,18 @@ button { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Track metadata editor */
+.form-subheading { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); color: #d4d9f0; font: 10px var(--mono); letter-spacing: .1em; }
+.form-subheading span { color: #7f89a7; font-size: 8px; }
+.admin-track-editable { display: block; }
+.admin-track-summary { display: flex; align-items: center; gap: 12px; }
+.edit-details { margin: 12px 0 4px 52px; }
+.edit-details summary { width: fit-content; color: #aeb8e1; font-size: 10px; cursor: pointer; }
+.compact-song-form { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: rgba(4, 7, 16, .28); }
+.compact-song-form .save-button { width: fit-content; margin-top: 7px; padding: 9px 13px; color: #0b0d17; border: 0; background: linear-gradient(110deg, #a8b8ff, #c2a3ff); font-weight: 800; }
+.admin-track-editable > .track-actions { justify-content: flex-end; margin-top: 10px; }
+@media (max-width: 560px) {
+  .edit-details { margin-left: 0; }
+  .admin-track-summary { flex-wrap: wrap; }
+}
