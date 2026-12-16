@@ -49,13 +49,15 @@
       const p=document.createElement("p"); p.className="lyrics-placeholder"; p.textContent="Lyrics aren't available for this track."; lyricsBox.append(p); return;
     }
     lyricLines.forEach((line,index) => {
-      const p=document.createElement("p"); p.className="lyric-line"; p.dataset.index=index;
+      const p=document.createElement("div"); p.className="lyric-line"; p.dataset.index=index;
       if (line.tokens.length) {
         line.tokens.forEach((token,wordIndex) => {
-          const span=document.createElement("span"); span.className="lyric-word"; span.textContent=token.text;
-          span.dataset.word=wordIndex; p.append(span);
+          const button=document.createElement("button"); button.type="button"; button.className="lyric-word"; button.textContent=token.text;
+          button.dataset.word=wordIndex; button.setAttribute("aria-label","Seek to "+token.text.trim()); p.append(button);
         });
-      } else p.textContent=line.text;
+      } else {
+        const button=document.createElement("button"); button.type="button"; button.className="lyric-line-jump"; button.textContent=line.text; button.setAttribute("aria-label","Seek to lyric line"); p.append(button);
+      }
       lyricsBox.append(p);
     });
   }
@@ -79,7 +81,7 @@
       }
     }
   }
-  function showError(message){error.hidden=false;error.textContent=message;}
+  lyricsBox.addEventListener("click",event=>{\n    const word=event.target.closest(".lyric-word");\n    const lineNode=event.target.closest(".lyric-line");\n    if(!lineNode)return;\n    const line=lyricLines[Number(lineNode.dataset.index)];\n    if(!line)return;\n    const wordIndex=word?Number(word.dataset.word):-1;\n    audio.currentTime=wordIndex>=0&&line.tokens[wordIndex]?line.tokens[wordIndex].at:line.at;\n    if(audio.paused)audio.play().catch(()=>{});\n    syncLyrics();\n  });\n  function showError(message){error.hidden=false;error.textContent=message;}
   function updatePlay(){play.textContent=audio.paused?"▶":"Ⅱ";play.setAttribute("aria-label",audio.paused?"Play":"Pause");}
   play.addEventListener("click",()=>audio.paused?audio.play().catch(()=>showError("Playback couldn't start. Please try again.")):audio.pause());
   audio.addEventListener("play",updatePlay);audio.addEventListener("pause",updatePlay);audio.addEventListener("ended",updatePlay);
