@@ -220,3 +220,20 @@ button { color: inherit; }
   .edit-details { margin-left: 0; }
   .admin-track-summary { flex-wrap: wrap; }
 }
+
+
+/* Direct-to-Tigris upload controls */
+.upload-fields { display: grid; gap: 13px; margin-top: 8px; padding-top: 15px; border-top: 1px solid var(--line); }
+.upload-field { display: grid; gap: 7px; }
+.upload-field label { margin: 0 !important; }
+.upload-field label span { color: #8290b4; font-size: 8px; }
+.upload-field input[type="file"] { padding: 9px; color: #aeb8d2; font-size: 10px; }
+.upload-field input[type="file"]::file-selector-button { margin-right: 10px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; color: #d7dcf0; background: rgba(255,255,255,.06); font: 10px var(--sans); cursor: pointer; }
+.upload-field small { color: #77819b; font-size: 9px; }
+.upload-notice { margin: 0 0 20px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; color: #c7d0ed; background: rgba(255,255,255,.035); font-size: 11px; line-height: 1.5; }
+.upload-notice[hidden] { display: none; }
+.upload-notice.error { border-color: rgba(255,115,133,.35); color: #ffabb6; }
+.upload-notice.success { border-color: rgba(109,219,174,.3); color: #93e5c2; }
+.primary-button:disabled, .small-button:disabled { opacity: .45; cursor: not-allowed; }
+.media-status { display: flex; flex-wrap: wrap; gap: 7px 12px; color: #8d99b8; font-size: 9px; }
+.media-status span { padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; }
