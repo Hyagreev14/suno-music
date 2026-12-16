@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="A small collection of music by BitBlock.">
+  <title>BitBlock Music — The listening room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="listener-page">
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar shell">
+    <a class="brand" href="/" aria-label="BitBlock Music home"><span class="brand-mark">B<span>.</span></span><span class="brand-name">BITBLOCK <small>MUSIC</small></span></a>
+    <nav class="top-nav"><span class="nav-note"><i class="live-dot"></i> THE LISTENING ROOM</span><a class="admin-link" href="/admin">Admin <span aria-hidden="true">↗</span></a></nav>
+  </header>
+
+  <main class="shell main-content">
+    <section class="intro">
+      <p class="eyebrow">A COLLECTION OF SOUNDS · 2026—27</p>
+      <h1>Press play.<br><span>Leave the world behind.</span></h1>
+      <p class="intro-copy">Original music, made for the moments in between.</p>
+    </section>
+
+    <section class="library-layout" aria-label="Music library">
+      <div class="library-column">
+        <div class="section-heading">
+          <div><p class="eyebrow">THE ARCHIVE</p><h2>All tracks <span id="track-count" class="count-pill">—</span></h2></div>
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Find a track…" autocomplete="off" aria-label="Search tracks"></label>
+        </div>
+        <div id="song-list" class="song-list" aria-live="polite">
+          <div class="loading-state"><span class="loader"></span><p>Loading the collection…</p></div>
+        </div>
+        <div id="empty-state" class="empty-state" hidden><span class="empty-symbol">∅</span><h3>No tracks found</h3><p>Try another search, or check back later.</p></div>
+      </div>
+
+      <aside class="player-card" aria-label="Now playing">
+        <div class="player-topline"><span class="eyebrow">NOW PLAYING</span><span id="player-status" class="player-status">READY WHEN YOU ARE</span></div>
+        <div id="visual-stage" class="visual-stage">
+          <div class="stage-orbit orbit-a"></div><div class="stage-orbit orbit-b"></div><div class="stage-core"><span>B.</span></div>
+          <div class="stage-caption">BITBLOCK AUDIO</div>
+          <video id="music-video" playsinline controls hidden></video>
+        </div>
+        <div class="now-playing-info">
+          <p class="eyebrow">SELECTED TRACK</p>
+          <h2 id="now-title">Choose a track</h2>
+          <p id="now-artist" class="muted">Your next favourite might be here.</p>
+          <p id="now-description" class="track-description">Pick something from the archive to start listening.</p>
+        </div>
+        <audio id="audio-player" preload="none"></audio>
+        <div class="player-controls">
+          <button id="play-button" class="play-button" type="button" aria-label="Play" disabled><span id="play-icon">▶</span></button>
+          <div class="timeline-wrap">
+            <div class="time-row"><span id="current-time">0:00</span><span id="duration">0:00</span></div>
+            <input id="seek-bar" class="range" type="range" min="0" max="1000" value="0" aria-label="Seek through track" disabled>
+          </div>
+        </div>
+        <div class="player-footer"><span><i class="sound-dot"></i> WAV AUDIO</span><span id="video-label">AUDIO EXPERIENCE</span></div>
+      </aside>
+    </section>
+    <footer class="site-footer"><span>BUILT FOR THE LOVE OF MUSIC.</span><span>BITBLOCK © 2026</span></footer>
+  </main>
+</body>
+</html>
