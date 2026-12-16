@@ -12,41 +12,61 @@
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <header class="topbar shell">
     <a class="brand" href="/"><span class="brand-mark">B<span>.</span></span><span class="brand-name">BITBLOCK <small>MUSIC</small></span></a>
-    <nav class="top-nav"><a class="admin-link" href="/">View website ↗</a><form method="post" action="{{ url_for('admin_logout') }}"><button class="text-button" type="submit">Sign out</button></form></nav>
+    <nav class="top-nav"><a class="admin-link" href="/">View website ↗</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Sign out</button></form></nav>
   </header>
   <main class="shell dashboard-main">
-    <section class="dashboard-heading"><div><p class="eyebrow">CONTROL ROOM</p><h1>Library <span>管理</span></h1><p class="muted">Manage the tracks your listeners can discover.</p></div><div class="dashboard-count"><strong>{{ songs|length }}</strong><span>TRACK ENTRIES</span></div></section>
+    <section class="dashboard-heading"><div><p class="eyebrow">CONTROL ROOM</p><h1>Library</h1><p class="muted">Manage track details and release status. Playback wiring comes later.</p></div><div class="dashboard-count"><strong>{{ songs|length }}</strong><span>TRACK ENTRIES</span></div></section>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}{% endif %}
     {% endwith %}
     <section class="storage-banner {% if storage_ready %}storage-ready{% else %}storage-pending{% endif %}">
       <span class="storage-icon">{% if storage_ready %}✓{% else %}⌁{% endif %}</span>
-      <div><strong>{% if storage_ready %}Object storage connected{% else %}Object storage not configured{% endif %}</strong><p>{% if storage_ready %}Tigris credentials are available to the server.{% else %}Add your Tigris credentials to the server environment before attaching media files.{% endif %}</p></div>
-      <span class="storage-state">{% if storage_ready %}CONNECTED{% else %}SETUP NEEDED{% endif %}</span>
+      <div><strong>{% if storage_ready %}Object storage connected{% else %}Object storage not configured{% endif %}</strong><p>{% if storage_ready %}Tigris credentials are available to the server.{% else %}Media URLs can be saved now. Tigris uploads are a separate future step.{% endif %}</p></div>
+      <span class="storage-state">{% if storage_ready %}CONNECTED{% else %}URL MODE{% endif %}</span>
     </section>
     <div class="admin-grid">
       <section class="panel create-panel">
         <div class="panel-heading"><div><p class="eyebrow">NEW ENTRY</p><h2>Add a track</h2></div><span class="panel-index">01</span></div>
         <form method="post" action="{{ url_for('create_song') }}" class="song-form">
-          <label for="title">TRACK TITLE <span>*</span></label><input id="title" name="title" maxlength="180" placeholder="e.g. Worlds We Are Building" required>
-          <label for="artist">ARTIST</label><input id="artist" name="artist" maxlength="180" value="BitBlock">
-          <label for="description">DESCRIPTION</label><textarea id="description" name="description" rows="4" maxlength="2000" placeholder="A short note about this track…"></textarea>
-          <button class="primary-button" type="submit">Create track entry <span>＋</span></button>
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <label for="new-title">TRACK TITLE <span>*</span></label><input id="new-title" name="title" maxlength="180" placeholder="e.g. Worlds We Are Building" required>
+          <label for="new-artist">ARTIST</label><input id="new-artist" name="artist" maxlength="180" value="SkyX1" placeholder="Artist name">
+          <label for="new-description">DESCRIPTION</label><textarea id="new-description" name="description" rows="4" maxlength="5000" placeholder="A short note about this track…"></textarea>
+          <div class="form-subheading">MEDIA LINKS <span>OPTIONAL FOR NOW</span></div>
+          <label for="new-cover">ARTWORK URL</label><input id="new-cover" name="cover_url" type="url" maxlength="2048" placeholder="https://…">
+          <label for="new-audio">WAV / AUDIO URL</label><input id="new-audio" name="audio_url" type="url" maxlength="2048" placeholder="https://…">
+          <label for="new-video">MUSIC VIDEO URL</label><input id="new-video" name="video_url" type="url" maxlength="2048" placeholder="https://…">
+          <button class="primary-button" type="submit">Save track details <span>＋</span></button>
         </form>
-        <p class="form-note">This creates the track details only. WAV, artwork and optional music-video uploads need the storage upload workflow, which isn't wired up yet.</p>
+        <p class="form-note">URLs are stored in the database. The public player/API will not use these new URL fields until its playback behavior is finalized. Use direct HTTPS media links, not ordinary webpage links.</p>
       </section>
       <section class="panel tracks-panel">
         <div class="panel-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Track entries</h2></div><span class="panel-index">02</span></div>
         {% if songs %}
           <div class="admin-track-list">
           {% for song in songs %}
-            <article class="admin-track">
-              <div class="admin-track-art">B<span>.</span></div>
-              <div class="admin-track-info"><strong>{{ song.title }}</strong><span>{{ song.artist }}</span></div>
-              <span class="publish-state {% if song.published %}is-published{% else %}is-draft{% endif %}">{% if song.published %}PUBLISHED{% else %}DRAFT{% endif %}</span>
+            <article class="admin-track admin-track-editable">
+              <div class="admin-track-summary">
+                <div class="admin-track-art">B<span>.</span></div>
+                <div class="admin-track-info"><strong>{{ song.title }}</strong><span>{{ song.artist }}</span></div>
+                <span class="publish-state {% if song.published %}is-published{% else %}is-draft{% endif %}">{% if song.published %}PUBLISHED{% else %}DRAFT{% endif %}</span>
+              </div>
+              <details class="edit-details">
+                <summary>Edit details</summary>
+                <form method="post" action="{{ url_for('edit_song', song_id=song.id) }}" class="song-form compact-song-form">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                  <label for="title-{{ song.id }}">TRACK TITLE <span>*</span></label><input id="title-{{ song.id }}" name="title" maxlength="180" value="{{ song.title }}" required>
+                  <label for="artist-{{ song.id }}">ARTIST</label><input id="artist-{{ song.id }}" name="artist" maxlength="180" value="{{ song.artist }}">
+                  <label for="description-{{ song.id }}">DESCRIPTION</label><textarea id="description-{{ song.id }}" name="description" rows="3" maxlength="5000">{{ song.description }}</textarea>
+                  <label for="cover-{{ song.id }}">ARTWORK URL</label><input id="cover-{{ song.id }}" name="cover_url" type="url" maxlength="2048" value="{{ song.cover_url or '' }}" placeholder="https://…">
+                  <label for="audio-{{ song.id }}">WAV / AUDIO URL</label><input id="audio-{{ song.id }}" name="audio_url" type="url" maxlength="2048" value="{{ song.audio_url or '' }}" placeholder="https://…">
+                  <label for="video-{{ song.id }}">MUSIC VIDEO URL</label><input id="video-{{ song.id }}" name="video_url" type="url" maxlength="2048" value="{{ song.video_url or '' }}" placeholder="https://…">
+                  <button class="small-button save-button" type="submit">Save changes</button>
+                </form>
+              </details>
               <div class="track-actions">
-                <form method="post" action="{{ url_for('toggle_publish', song_id=song.id) }}"><button class="small-button" type="submit">{% if song.published %}Unpublish{% else %}Publish{% endif %}</button></form>
-                <form method="post" action="{{ url_for('delete_song', song_id=song.id) }}" onsubmit="return confirm('Delete this track entry? Stored media objects will not be deleted.');"><button class="small-button danger-button" type="submit">Delete</button></form>
+                <form method="post" action="{{ url_for('toggle_publish', song_id=song.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button" type="submit">{% if song.published %}Unpublish{% else %}Publish{% endif %}</button></form>
+                <form method="post" action="{{ url_for('delete_song', song_id=song.id) }}" onsubmit="return confirm('Delete this track entry? Stored media objects will not be deleted.');"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button" type="submit">Delete</button></form>
               </div>
             </article>
           {% endfor %}
