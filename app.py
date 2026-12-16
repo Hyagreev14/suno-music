@@ -2,7 +2,6 @@ import os
 import secrets
 from datetime import timedelta
 from functools import wraps
-from urllib.parse import urlsplit
 
 import boto3
 from botocore.config import Config
@@ -34,10 +33,7 @@ class Song(db.Model):
     title = db.Column(db.String(180), nullable=False)
     artist = db.Column(db.String(180), nullable=False, default="BitBlock")
     description = db.Column(db.Text, nullable=False, default="")
-    # Direct media URLs are stored separately from future Tigris object keys.
-    cover_url = db.Column(db.String(2048), nullable=True)
-    audio_url = db.Column(db.String(2048), nullable=True)
-    video_url = db.Column(db.String(2048), nullable=True)
+    # Tigris object keys will be assigned by the future upload workflow.
     cover_key = db.Column(db.String(500), nullable=True)
     audio_key = db.Column(db.String(500), nullable=True)
     video_key = db.Column(db.String(500), nullable=True)
@@ -85,20 +81,6 @@ def signed_file_url(key, expires=3600):
         return None
 
 
-def clean_media_url(value, field_label):
-    value = (value or "").strip()
-    if not value:
-        return None
-    if len(value) > 2048:
-        raise ValueError(f"{field_label} URL is too long (maximum 2048 characters).")
-    parsed = urlsplit(value)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError(f"{field_label} must be a complete http:// or https:// URL.")
-    if parsed.username or parsed.password:
-        raise ValueError(f"{field_label} URL must not contain embedded login credentials.")
-    return value
-
-
 def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -142,8 +124,7 @@ def index():
 
 @app.get("/api/songs")
 def api_songs():
-    # Keep the listener API/player contract unchanged for now. URL-backed player
-    # support will be wired after the playback requirements are finalized.
+    # The public player stays unchanged until its playback requirements are finalized.
     songs = Song.query.filter_by(published=True).order_by(Song.created_at.desc()).all()
     return jsonify([
         {
@@ -201,9 +182,6 @@ def read_song_form(song):
     song.title = title
     song.artist = artist or "Unknown artist"
     song.description = description
-    song.cover_url = clean_media_url(request.form.get("cover_url"), "Artwork")
-    song.audio_url = clean_media_url(request.form.get("audio_url"), "WAV/audio")
-    song.video_url = clean_media_url(request.form.get("video_url"), "Music video")
 
 
 @app.post("/admin/songs")
@@ -255,33 +233,6 @@ def delete_song(song_id):
     return redirect(url_for("admin_dashboard"))
 
 
-@app.post("/admin/settings/default-video")
-@admin_required
-def set_default_video():
-    value = request.form.get("default_video_url", "").strip()
-    setting = db.session.get(Setting, "default_video_url")
-    if setting is None:
-        setting = Setting(key="default_video_url", value=value)
-        db.session.add(setting)
-    else:
-        setting.value = value
-    db.session.commit()
-    flash("Default video setting saved.", "success")
-    return redirect(url_for("admin_dashboard"))
-
-
-def migrate_song_url_columns():
-    """Add URL fields to existing SQLite databases without deleting old entries."""
-    inspector = db.inspect(db.engine)
-    if "song" not in inspector.get_table_names():
-        return
-    existing = {column["name"] for column in inspector.get_columns("song")}
-    for name in ("cover_url", "audio_url", "video_url"):
-        if name not in existing:
-            db.session.execute(db.text(f"ALTER TABLE song ADD COLUMN {name} VARCHAR(2048)"))
-    db.session.commit()
-
-
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -289,7 +240,6 @@ def health():
 
 with app.app_context():
     db.create_all()
-    migrate_song_url_columns()
 
 
 if __name__ == "__main__":
