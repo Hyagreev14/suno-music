@@ -12,13 +12,20 @@ from werkzeug.security import check_password_hash
 
 load_dotenv()
 
+DEBUG_MODE = os.environ.get("FLASK_DEBUG") == "1"
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if not SECRET_KEY:
+    if not DEBUG_MODE:
+        raise RuntimeError("Set a unique SECRET_KEY environment variable before starting the production server.")
+    SECRET_KEY = secrets.token_urlsafe(48)
+
 app = Flask(__name__)
 app.config.update(
-    SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-change-this-before-deploying"),
+    SECRET_KEY=SECRET_KEY,
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0" if DEBUG_MODE else "1") == "1",
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 
