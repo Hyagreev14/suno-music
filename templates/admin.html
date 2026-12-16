@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b14">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Library dashboard — BitBlock Music</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='admin.js') }}" defer></script>
 </head>
 <body class="admin-page">
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -15,26 +17,31 @@
     <nav class="top-nav"><a class="admin-link" href="/">View website ↗</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Sign out</button></form></nav>
   </header>
   <main class="shell dashboard-main">
-    <section class="dashboard-heading"><div><p class="eyebrow">CONTROL ROOM</p><h1>Library</h1><p class="muted">Manage track details and release status. Playback wiring comes later.</p></div><div class="dashboard-count"><strong>{{ songs|length }}</strong><span>TRACK ENTRIES</span></div></section>
+    <section class="dashboard-heading"><div><p class="eyebrow">CONTROL ROOM</p><h1>Library</h1><p class="muted">Manage track details and media. Public playback is being built separately.</p></div><div class="dashboard-count"><strong>{{ songs|length }}</strong><span>TRACK ENTRIES</span></div></section>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}{% endif %}
     {% endwith %}
     <section class="storage-banner {% if storage_ready %}storage-ready{% else %}storage-pending{% endif %}">
       <span class="storage-icon">{% if storage_ready %}✓{% else %}⌁{% endif %}</span>
-      <div><strong>{% if storage_ready %}Tigris credentials detected{% else %}Tigris not configured{% endif %}</strong><p>{% if storage_ready %}The server can connect to your bucket. Media upload automation is the next step; no files are uploaded yet.{% else %}Configure Tigris credentials on the server before enabling media uploads.{% endif %}</p></div>
+      <div><strong>{% if storage_ready %}Tigris credentials detected{% else %}Tigris not configured{% endif %}</strong><p>{% if storage_ready %}Files upload directly from this browser to your private bucket.{% else %}Add your Tigris credentials to the server environment to enable uploads.{% endif %}</p></div>
       <span class="storage-state">{% if storage_ready %}CONNECTED{% else %}SETUP NEEDED{% endif %}</span>
     </section>
+    <div id="upload-notice" class="upload-notice" role="status" aria-live="polite" hidden></div>
     <div class="admin-grid">
       <section class="panel create-panel">
         <div class="panel-heading"><div><p class="eyebrow">NEW ENTRY</p><h2>Add a track</h2></div><span class="panel-index">01</span></div>
-        <form method="post" action="{{ url_for('create_song') }}" class="song-form">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-          <label for="new-title">TRACK TITLE <span>*</span></label><input id="new-title" name="title" maxlength="180" placeholder="e.g. Worlds We Are Building" required>
-          <label for="new-artist">ARTIST</label><input id="new-artist" name="artist" maxlength="180" value="SkyX1" placeholder="Artist name">
-          <label for="new-description">DESCRIPTION</label><textarea id="new-description" name="description" rows="4" maxlength="5000" placeholder="A short note about this track…"></textarea>
-          <button class="primary-button" type="submit">Save track details <span>＋</span></button>
+        <form class="song-form track-editor" data-mode="create">
+          <label>TRACK TITLE <span>*</span></label><input name="title" maxlength="180" placeholder="e.g. Worlds We Are Building" required>
+          <label>ARTIST</label><input name="artist" maxlength="180" value="SkyX1" placeholder="Artist name">
+          <label>DESCRIPTION</label><textarea name="description" rows="4" maxlength="5000" placeholder="A short note about this track…"></textarea>
+          <div class="upload-fields">
+            <div class="upload-field"><label>WAV AUDIO <span>*</span></label><input name="audio" type="file" accept=".wav,audio/wav,audio/x-wav" data-role="audio"><small>WAV only · up to 150 MB</small></div>
+            <div class="upload-field"><label>ARTWORK <span>OPTIONAL</span></label><input name="cover" type="file" accept="image/jpeg,image/png,image/webp" data-role="cover"><small>JPG, PNG or WebP · up to 12 MB</small></div>
+            <div class="upload-field"><label>MUSIC VIDEO <span>OPTIONAL</span></label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime" data-role="video"><small>MP4, WebM or MOV · up to 500 MB</small></div>
+          </div>
+          <button class="primary-button" type="submit" {% if not storage_ready %}disabled{% endif %}>Save track & upload files <span>↗</span></button>
         </form>
-        <p class="form-note">This creates a draft entry. WAV, artwork and optional music-video files will be uploaded directly to Tigris when the upload workflow is added.</p>
+        <p class="form-note">The WAV is required when creating a new track. Artwork and music videos are optional. Files go directly to Tigris; only their object keys are stored in the database.</p>
       </section>
       <section class="panel tracks-panel">
         <div class="panel-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Track entries</h2></div><span class="panel-index">02</span></div>
@@ -48,18 +55,27 @@
                 <span class="publish-state {% if song.published %}is-published{% else %}is-draft{% endif %}">{% if song.published %}PUBLISHED{% else %}DRAFT{% endif %}</span>
               </div>
               <details class="edit-details">
-                <summary>Edit details</summary>
-                <form method="post" action="{{ url_for('edit_song', song_id=song.id) }}" class="song-form compact-song-form">
-                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                  <label for="title-{{ song.id }}">TRACK TITLE <span>*</span></label><input id="title-{{ song.id }}" name="title" maxlength="180" value="{{ song.title }}" required>
-                  <label for="artist-{{ song.id }}">ARTIST</label><input id="artist-{{ song.id }}" name="artist" maxlength="180" value="{{ song.artist }}">
-                  <label for="description-{{ song.id }}">DESCRIPTION</label><textarea id="description-{{ song.id }}" name="description" rows="3" maxlength="5000">{{ song.description }}</textarea>
-                  <button class="small-button save-button" type="submit">Save changes</button>
+                <summary>Edit details & media</summary>
+                <form class="song-form compact-song-form track-editor" data-mode="edit" data-song-id="{{ song.id }}">
+                  <label>TRACK TITLE <span>*</span></label><input name="title" maxlength="180" value="{{ song.title }}" required>
+                  <label>ARTIST</label><input name="artist" maxlength="180" value="{{ song.artist }}">
+                  <label>DESCRIPTION</label><textarea name="description" rows="3" maxlength="5000">{{ song.description }}</textarea>
+                  <div class="media-status">
+                    <span>WAV: {% if song.audio_key %}uploaded{% else %}not uploaded{% endif %}</span>
+                    <span>Artwork: {% if song.cover_key %}uploaded{% else %}not uploaded{% endif %}</span>
+                    <span>MV: {% if song.video_key %}uploaded{% else %}not uploaded{% endif %}</span>
+                  </div>
+                  <div class="upload-fields">
+                    <div class="upload-field"><label>REPLACE WAV</label><input name="audio" type="file" accept=".wav,audio/wav,audio/x-wav" data-role="audio"><small>WAV · up to 150 MB</small></div>
+                    <div class="upload-field"><label>REPLACE ARTWORK</label><input name="cover" type="file" accept="image/jpeg,image/png,image/webp" data-role="cover"><small>JPG, PNG or WebP · up to 12 MB</small></div>
+                    <div class="upload-field"><label>REPLACE MUSIC VIDEO</label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime" data-role="video"><small>MP4, WebM or MOV · up to 500 MB</small></div>
+                  </div>
+                  <button class="small-button save-button" type="submit">Save details & upload selected files</button>
                 </form>
               </details>
               <div class="track-actions">
                 <form method="post" action="{{ url_for('toggle_publish', song_id=song.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button" type="submit">{% if song.published %}Unpublish{% else %}Publish{% endif %}</button></form>
-                <form method="post" action="{{ url_for('delete_song', song_id=song.id) }}" onsubmit="return confirm('Delete this track entry? Stored media objects will not be deleted.');"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button" type="submit">Delete</button></form>
+                <form method="post" action="{{ url_for('delete_song', song_id=song.id) }}" onsubmit="return confirm('Delete this track entry? Stored Tigris files will remain in your bucket.');"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button" type="submit">Delete</button></form>
               </div>
             </article>
           {% endfor %}
