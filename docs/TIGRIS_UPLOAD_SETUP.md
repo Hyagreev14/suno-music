@@ -42,8 +42,9 @@ Replace the example production domain with your real site origin. Avoid using `*
 - WAV audio: 150 MB maximum
 - Artwork: 12 MB maximum (JPG, PNG, WebP)
 - Music video: 500 MB maximum (MP4, WebM, MOV)
+- Synchronized lyrics: 2 MB maximum (`.lrc`, plain text)
 
-The WAV is required for a new track. Artwork and music videos are optional. Uploads are sent one at a time and the dashboard displays upload progress.
+The WAV is required for a new track. Artwork, music videos, and LRC lyrics are optional. Uploads are sent one at a time and the dashboard displays upload progress.
 
 ## 4. How the flow works
 
@@ -53,9 +54,29 @@ The WAV is required for a new track. Artwork and music videos are optional. Uplo
 4. Flask checks that each object exists, is within its size limit, and has an allowed content type.
 5. Flask stores only the Tigris object key in the song row.
 
+## 5. Playback and synchronized lyrics
+
+- Selecting a track without a video opens `audio_player.html` directly.
+- Selecting a track with a video offers Audio Only or Video. Video opens `video_player.html`.
+- The audio page supports play/pause, seeking, volume, and playback speed.
+- The video page has its own play/pause, seek, volume, speed, and fullscreen controls.
+- An optional `.lrc` file can contain standard line timestamps such as `[00:12.50]Words here`, or word-level timestamps such as `[00:09.96]<00:09.96>One <00:10.14>year...`.
+- Word-level timestamps are preserved and highlighted individually. Both line-level and word-level lyric entries can be clicked to seek playback.
+- Keep the bucket private. The API generates short-lived signed GET URLs for the WAV, video, artwork, and LRC file. Ensure your bucket CORS rule permits GET from the deployed site origin so the browser can fetch the LRC file.
+
+## 6. Production settings
+
+- Set a unique, randomly generated `SECRET_KEY`; the app refuses to start in production mode without one.
+- Set `COOKIE_SECURE=1` when served over HTTPS. Use `COOKIE_SECURE=0` only for local HTTP development.
+- Keep `FLASK_DEBUG=0` in production and run behind a production WSGI server such as Gunicorn.
+- Set `ADMIN_PASSWORD_HASH` to a Werkzeug password hash, not the plaintext password.
+- Configure `DATABASE_URL` to a persistent database for deployment. The lightweight startup migration adds the optional lyrics key to an existing songs table.
+
+## 7. Important notes
+
 The public player has not been changed. The existing songs API response shape is left as it was for the later player work.
 
-## 5. Important notes
+## 7. Important notes
 
 - If a browser upload fails with a CORS or network error, verify the bucket CORS rule and retry from the same website origin.
 - If an upload fails after the track metadata was saved, the entry remains available; open its editor and select the file again.
