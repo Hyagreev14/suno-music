@@ -21,8 +21,8 @@
     {% endwith %}
     <section class="storage-banner {% if storage_ready %}storage-ready{% else %}storage-pending{% endif %}">
       <span class="storage-icon">{% if storage_ready %}✓{% else %}⌁{% endif %}</span>
-      <div><strong>{% if storage_ready %}Object storage connected{% else %}Object storage not configured{% endif %}</strong><p>{% if storage_ready %}Tigris credentials are available to the server.{% else %}Media URLs can be saved now. Tigris uploads are a separate future step.{% endif %}</p></div>
-      <span class="storage-state">{% if storage_ready %}CONNECTED{% else %}URL MODE{% endif %}</span>
+      <div><strong>{% if storage_ready %}Tigris credentials detected{% else %}Tigris not configured{% endif %}</strong><p>{% if storage_ready %}The server can connect to your bucket. Media upload automation is the next step; no files are uploaded yet.{% else %}Configure Tigris credentials on the server before enabling media uploads.{% endif %}</p></div>
+      <span class="storage-state">{% if storage_ready %}CONNECTED{% else %}SETUP NEEDED{% endif %}</span>
     </section>
     <div class="admin-grid">
       <section class="panel create-panel">
@@ -32,13 +32,9 @@
           <label for="new-title">TRACK TITLE <span>*</span></label><input id="new-title" name="title" maxlength="180" placeholder="e.g. Worlds We Are Building" required>
           <label for="new-artist">ARTIST</label><input id="new-artist" name="artist" maxlength="180" value="SkyX1" placeholder="Artist name">
           <label for="new-description">DESCRIPTION</label><textarea id="new-description" name="description" rows="4" maxlength="5000" placeholder="A short note about this track…"></textarea>
-          <div class="form-subheading">MEDIA LINKS <span>OPTIONAL FOR NOW</span></div>
-          <label for="new-cover">ARTWORK URL</label><input id="new-cover" name="cover_url" type="url" maxlength="2048" placeholder="https://…">
-          <label for="new-audio">WAV / AUDIO URL</label><input id="new-audio" name="audio_url" type="url" maxlength="2048" placeholder="https://…">
-          <label for="new-video">MUSIC VIDEO URL</label><input id="new-video" name="video_url" type="url" maxlength="2048" placeholder="https://…">
           <button class="primary-button" type="submit">Save track details <span>＋</span></button>
         </form>
-        <p class="form-note">URLs are stored in the database. The public player/API will not use these new URL fields until its playback behavior is finalized. Use direct HTTPS media links, not ordinary webpage links.</p>
+        <p class="form-note">This creates a draft entry. WAV, artwork and optional music-video files will be uploaded directly to Tigris when the upload workflow is added.</p>
       </section>
       <section class="panel tracks-panel">
         <div class="panel-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Track entries</h2></div><span class="panel-index">02</span></div>
@@ -58,9 +54,6 @@
                   <label for="title-{{ song.id }}">TRACK TITLE <span>*</span></label><input id="title-{{ song.id }}" name="title" maxlength="180" value="{{ song.title }}" required>
                   <label for="artist-{{ song.id }}">ARTIST</label><input id="artist-{{ song.id }}" name="artist" maxlength="180" value="{{ song.artist }}">
                   <label for="description-{{ song.id }}">DESCRIPTION</label><textarea id="description-{{ song.id }}" name="description" rows="3" maxlength="5000">{{ song.description }}</textarea>
-                  <label for="cover-{{ song.id }}">ARTWORK URL</label><input id="cover-{{ song.id }}" name="cover_url" type="url" maxlength="2048" value="{{ song.cover_url or '' }}" placeholder="https://…">
-                  <label for="audio-{{ song.id }}">WAV / AUDIO URL</label><input id="audio-{{ song.id }}" name="audio_url" type="url" maxlength="2048" value="{{ song.audio_url or '' }}" placeholder="https://…">
-                  <label for="video-{{ song.id }}">MUSIC VIDEO URL</label><input id="video-{{ song.id }}" name="video_url" type="url" maxlength="2048" value="{{ song.video_url or '' }}" placeholder="https://…">
                   <button class="small-button save-button" type="submit">Save changes</button>
                 </form>
               </details>
