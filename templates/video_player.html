@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <title>Video player — BitBlock Music</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='player.css') }}">
+  <script src="{{ url_for('static', filename='video_player.js') }}" defer></script>
+</head>
+<body class="player-page" data-song-id="{{ song_id }}">
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar shell"><a class="brand" href="/"><span class="brand-mark">B<span>.</span></span><span class="brand-name">BITBLOCK <small>MUSIC</small></span></a><a class="admin-link" href="/">← Back to archive</a></header>
+  <main class="shell dedicated-player video-page">
+    <p class="eyebrow">THE LISTENING ROOM · VIDEO</p>
+    <section class="video-heading"><div><h1 id="track-title">Loading video…</h1><p id="track-artist" class="muted"></p></div><a class="text-link" id="audio-link" href="#">Listen to audio instead ↗</a></section>
+    <section class="video-shell" id="video-shell">
+      <video id="video" playsinline preload="metadata"></video>
+      <div class="video-center"><button id="big-play" type="button" aria-label="Play video">▶</button></div>
+      <div class="video-controls">
+        <button id="play" type="button" aria-label="Play">▶</button>
+        <span id="current-time">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek video">
+        <span id="duration">0:00</span>
+        <label class="volume-control" aria-label="Volume">◖<input id="volume" type="range" min="0" max="1" step="0.01" value="1"></label>
+        <select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+        <button id="fullscreen" type="button" aria-label="Fullscreen">⛶</button>
+      </div>
+    </section>
+    <p id="error" class="player-error" role="status" hidden></p>
+    <footer class="site-footer"><span>BITBLOCK MUSIC</span><span> VIDEO PLAYER</span></footer>
+  </main>
+</body>
+</html>

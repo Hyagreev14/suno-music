@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <title>Audio player — BitBlock Music</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='player.css') }}">
+  <script src="{{ url_for('static', filename='audio_player.js') }}" defer></script>
+</head>
+<body class="player-page" data-song-id="{{ song_id }}">
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar shell"><a class="brand" href="/"><span class="brand-mark">B<span>.</span></span><span class="brand-name">BITBLOCK <small>MUSIC</small></span></a><a class="admin-link" href="/">← Back to archive</a></header>
+  <main class="shell dedicated-player">
+    <p class="eyebrow">THE LISTENING ROOM · AUDIO</p>
+    <section class="audio-layout">
+      <div class="audio-artwork" id="artwork"><span>B.</span></div>
+      <div class="audio-main">
+        <p class="eyebrow">NOW PLAYING</p><h1 id="track-title">Loading track…</h1><p class="muted" id="track-artist"></p>
+        <p class="player-description" id="track-description"></p>
+        <audio id="audio" preload="metadata"></audio>
+        <div class="audio-controls">
+          <button class="round-play" id="play" type="button" aria-label="Play" disabled>▶</button>
+          <div class="audio-timeline"><div class="time-row"><span id="current-time">0:00</span><span id="duration">0:00</span></div><input id="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Seek"></div>
+        </div>
+        <div class="secondary-controls"><label>VOLUME <input id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></label><label>SPEED <select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label></div>
+        <p class="player-error" id="error" role="status" hidden></p>
+      </div>
+    </section>
+    <section class="lyrics-panel" id="lyrics-panel" aria-label="Synchronized lyrics">
+      <div class="lyrics-heading"><div><p class="eyebrow">WORD-SYNCHRONIZED LYRICS</p><h2>Follow the words.</h2></div><span id="lyrics-state">CHECKING LYRICS</span></div>
+      <div id="lyrics" class="lyrics-lines" aria-live="off"><p class="lyrics-placeholder">Loading lyrics…</p></div>
+    </section>
+    <footer class="site-footer"><span>BITBLOCK MUSIC</span><span> AUDIO PLAYER</span></footer>
+  </main>
+</body>
+</html>
