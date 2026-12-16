@@ -3,7 +3,6 @@ import secrets
 import uuid
 from datetime import timedelta
 from functools import wraps
-from pathlib import Path
 
 import boto3
 from botocore.config import Config
@@ -318,6 +317,9 @@ def complete_uploads(song_id):
             return jsonify({"error": f"Could not verify the uploaded {role} file in Tigris."}), 400
         if head.get("ContentLength", 0) <= 0 or head.get("ContentLength", 0) > rule["max_bytes"]:
             return jsonify({"error": f"The uploaded {role} file has an invalid size."}), 400
+        allowed_types = set(rule["types"])
+        if head.get("ContentType", "").lower().split(";")[0].strip() not in allowed_types:
+            return jsonify({"error": f"The uploaded {role} file has an unexpected content type."}), 400
         updates[rule["column"]] = key
 
     for column, key in updates.items():
@@ -344,6 +346,9 @@ def edit_song(song_id):
 @admin_required
 def toggle_publish(song_id):
     song = db.get_or_404(Song, song_id)
+    if not song.published and not song.audio_key:
+        flash("Upload a WAV audio file before publishing this track.", "error")
+        return redirect(url_for("admin_dashboard"))
     song.published = not song.published
     db.session.commit()
     flash("Track published." if song.published else "Track moved back to drafts.", "success")
