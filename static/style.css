@@ -237,3 +237,5 @@ button { color: inherit; }
 .primary-button:disabled, .small-button:disabled { opacity: .45; cursor: not-allowed; }
 .media-status { display: flex; flex-wrap: wrap; gap: 7px 12px; color: #8d99b8; font-size: 9px; }
 .media-status span { padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; }
+
+.upload-notice.info { border-color: rgba(137,151,255,.28); }
