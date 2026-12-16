@@ -294,7 +294,7 @@ def presign_uploads(song_id):
         return jsonify({"error": "Tigris is not configured. Check the server environment variables."}), 503
     data = request.get_json(silent=True) or {}
     files = data.get("files")
-    if not isinstance(files, list) or not files or len(files) > 3:
+    if not isinstance(files, list) or not files or len(files) > 4:
         return jsonify({"error": "Choose one or more supported files."}), 400
 
     uploads = []
@@ -351,7 +351,7 @@ def complete_uploads(song_id):
         return jsonify({"error": "Tigris is not configured."}), 503
     data = request.get_json(silent=True) or {}
     uploads = data.get("uploads")
-    if not isinstance(uploads, list) or not uploads or len(uploads) > 3:
+    if not isinstance(uploads, list) or not uploads or len(uploads) > 4:
         return jsonify({"error": "No uploaded files were provided."}), 400
 
     updates = {}
@@ -425,6 +425,13 @@ def health():
 
 with app.app_context():
     db.create_all()
+    # Lightweight forward migration for existing SQLite deployments.
+    inspector = db.inspect(db.engine)
+    if "songs" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("songs")}
+        if "lyrics_key" not in columns:
+            with db.engine.begin() as connection:
+                connection.exec_driver_sql("ALTER TABLE songs ADD COLUMN lyrics_key VARCHAR(500)")
 
 
 if __name__ == "__main__":
