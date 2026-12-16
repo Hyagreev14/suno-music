@@ -9,6 +9,7 @@ from botocore.config import Config
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
+from sqlalchemy import inspect
 
 load_dotenv()
 
@@ -433,7 +434,7 @@ def health():
 with app.app_context():
     db.create_all()
     # Lightweight forward migration for existing SQLite deployments.
-    inspector = db.inspect(db.engine)
+    inspector = inspect(db.engine)
     if "songs" in inspector.get_table_names():
         columns = {column["name"] for column in inspector.get_columns("songs")}
         if "lyrics_key" not in columns:
