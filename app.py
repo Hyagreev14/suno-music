@@ -1,7 +1,9 @@
 import os
 import secrets
+import uuid
 from datetime import timedelta
 from functools import wraps
+from pathlib import Path
 
 import boto3
 from botocore.config import Config
@@ -33,7 +35,6 @@ class Song(db.Model):
     title = db.Column(db.String(180), nullable=False)
     artist = db.Column(db.String(180), nullable=False, default="BitBlock")
     description = db.Column(db.Text, nullable=False, default="")
-    # Tigris object keys will be assigned by the future upload workflow.
     cover_key = db.Column(db.String(500), nullable=True)
     audio_key = db.Column(db.String(500), nullable=True)
     video_key = db.Column(db.String(500), nullable=True)
@@ -44,6 +45,25 @@ class Song(db.Model):
 class Setting(db.Model):
     key = db.Column(db.String(80), primary_key=True)
     value = db.Column(db.Text, nullable=False, default="")
+
+
+UPLOAD_RULES = {
+    "audio": {
+        "max_bytes": 150 * 1024 * 1024,
+        "types": {"audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/vnd.wave": "wav"},
+        "column": "audio_key",
+    },
+    "cover": {
+        "max_bytes": 12 * 1024 * 1024,
+        "types": {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"},
+        "column": "cover_key",
+    },
+    "video": {
+        "max_bytes": 500 * 1024 * 1024,
+        "types": {"video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"},
+        "column": "video_key",
+    },
+}
 
 
 def storage_client():
@@ -77,7 +97,7 @@ def signed_file_url(key, expires=3600):
             ExpiresIn=expires,
         )
     except Exception:
-        app.logger.exception("Could not create a playback URL")
+        app.logger.exception("Could not create a signed file URL")
         return None
 
 
@@ -85,6 +105,8 @@ def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not session.get("is_admin"):
+            if request.path.startswith("/admin/api/"):
+                return jsonify({"error": "Your admin session has expired. Sign in again."}), 401
             return redirect(url_for("admin_login", next=request.path))
         return view(*args, **kwargs)
     return wrapped
@@ -103,7 +125,7 @@ def inject_csrf_token():
 def protect_post_requests():
     if request.method == "POST":
         expected = session.get("_csrf_token", "")
-        supplied = request.form.get("_csrf_token", "")
+        supplied = request.form.get("_csrf_token", "") or request.headers.get("X-CSRF-Token", "")
         if not expected or not secrets.compare_digest(expected, supplied):
             abort(400, description="The form expired or its security token was invalid. Refresh and try again.")
 
@@ -124,7 +146,7 @@ def index():
 
 @app.get("/api/songs")
 def api_songs():
-    # The public player stays unchanged until its playback requirements are finalized.
+    # Playback response contract is intentionally left as-is for the later player implementation.
     songs = Song.query.filter_by(published=True).order_by(Song.created_at.desc()).all()
     return jsonify([
         {
@@ -169,10 +191,10 @@ def admin_dashboard():
     return render_template("admin.html", songs=songs, storage_ready=storage_client() is not None)
 
 
-def read_song_form(song):
-    title = request.form.get("title", "").strip()
-    artist = request.form.get("artist", "").strip()
-    description = request.form.get("description", "").strip()
+def read_song_data(data, song):
+    title = (data.get("title") or "").strip()
+    artist = (data.get("artist") or "").strip()
+    description = (data.get("description") or "").strip()
     if not title:
         raise ValueError("A track title is required.")
     if len(title) > 180 or len(artist) > 180:
@@ -184,19 +206,124 @@ def read_song_form(song):
     song.description = description
 
 
-@app.post("/admin/songs")
+@app.post("/admin/api/songs")
 @admin_required
-def create_song():
+def api_create_song():
+    data = request.get_json(silent=True) or {}
     song = Song()
     try:
-        read_song_form(song)
+        read_song_data(data, song)
     except ValueError as error:
-        flash(str(error), "error")
-        return redirect(url_for("admin_dashboard"))
+        return jsonify({"error": str(error)}), 400
     db.session.add(song)
     db.session.commit()
-    flash("Track details saved as a draft.", "success")
-    return redirect(url_for("admin_dashboard"))
+    return jsonify({"id": song.id, "message": "Track draft created."}), 201
+
+
+@app.post("/admin/api/songs/<int:song_id>")
+@admin_required
+def api_update_song(song_id):
+    song = db.get_or_404(Song, song_id)
+    data = request.get_json(silent=True) or {}
+    try:
+        read_song_data(data, song)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    db.session.commit()
+    return jsonify({"id": song.id, "message": "Track details saved."})
+
+
+@app.post("/admin/api/songs/<int:song_id>/presign")
+@admin_required
+def presign_uploads(song_id):
+    db.get_or_404(Song, song_id)
+    client = storage_client()
+    if not client:
+        return jsonify({"error": "Tigris is not configured. Check the server environment variables."}), 503
+    data = request.get_json(silent=True) or {}
+    files = data.get("files")
+    if not isinstance(files, list) or not files or len(files) > 3:
+        return jsonify({"error": "Choose one or more supported files."}), 400
+
+    uploads = []
+    seen_roles = set()
+    for item in files:
+        if not isinstance(item, dict):
+            return jsonify({"error": "Invalid upload details."}), 400
+        role = item.get("role")
+        content_type = (item.get("content_type") or "").lower().split(";")[0].strip()
+        try:
+            size = int(item.get("size", 0))
+        except (TypeError, ValueError):
+            size = 0
+        rule = UPLOAD_RULES.get(role)
+        if not rule or role in seen_roles:
+            return jsonify({"error": "Invalid or duplicate file type."}), 400
+        if content_type not in rule["types"]:
+            return jsonify({"error": f"Unsupported {role} file format."}), 400
+        if size <= 0 or size > rule["max_bytes"]:
+            limit_mb = rule["max_bytes"] // (1024 * 1024)
+            return jsonify({"error": f"{role.title()} file must be smaller than {limit_mb} MB."}), 400
+        seen_roles.add(role)
+        extension = rule["types"][content_type]
+        key = f"songs/{song_id}/{role}/{uuid.uuid4().hex}.{extension}"
+        try:
+            put_url = client.generate_presigned_url(
+                "put_object",
+                Params={
+                    "Bucket": bucket_name(),
+                    "Key": key,
+                    "ContentType": content_type,
+                },
+                ExpiresIn=900,
+            )
+        except Exception:
+            app.logger.exception("Could not create upload URL")
+            return jsonify({"error": "Tigris could not create an upload link."}), 502
+        uploads.append({
+            "role": role,
+            "key": key,
+            "url": put_url,
+            "content_type": content_type,
+            "size": size,
+        })
+    return jsonify({"uploads": uploads})
+
+
+@app.post("/admin/api/songs/<int:song_id>/complete")
+@admin_required
+def complete_uploads(song_id):
+    song = db.get_or_404(Song, song_id)
+    client = storage_client()
+    if not client:
+        return jsonify({"error": "Tigris is not configured."}), 503
+    data = request.get_json(silent=True) or {}
+    uploads = data.get("uploads")
+    if not isinstance(uploads, list) or not uploads or len(uploads) > 3:
+        return jsonify({"error": "No uploaded files were provided."}), 400
+
+    updates = {}
+    for item in uploads:
+        if not isinstance(item, dict):
+            return jsonify({"error": "Invalid uploaded file details."}), 400
+        role, key = item.get("role"), item.get("key")
+        rule = UPLOAD_RULES.get(role)
+        if not rule or role in updates or not isinstance(key, str):
+            return jsonify({"error": "Invalid or duplicate uploaded file type."}), 400
+        if not key.startswith(f"songs/{song_id}/{role}/") or ".." in key:
+            return jsonify({"error": "Upload key does not belong to this track."}), 400
+        try:
+            head = client.head_object(Bucket=bucket_name(), Key=key)
+        except Exception:
+            return jsonify({"error": f"Could not verify the uploaded {role} file in Tigris."}), 400
+        if head.get("ContentLength", 0) <= 0 or head.get("ContentLength", 0) > rule["max_bytes"]:
+            return jsonify({"error": f"The uploaded {role} file has an invalid size."}), 400
+        updates[rule["column"]] = key
+
+    for column, key in updates.items():
+        setattr(song, column, key)
+    db.session.commit()
+    return jsonify({"message": "Files uploaded and linked to the track.", "uploaded": list(updates.keys())})
 
 
 @app.post("/admin/songs/<int:song_id>/edit")
@@ -204,7 +331,7 @@ def create_song():
 def edit_song(song_id):
     song = db.get_or_404(Song, song_id)
     try:
-        read_song_form(song)
+        read_song_data(request.form, song)
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("admin_dashboard"))
@@ -229,7 +356,7 @@ def delete_song(song_id):
     song = db.get_or_404(Song, song_id)
     db.session.delete(song)
     db.session.commit()
-    flash("Track entry deleted. Stored objects are not automatically deleted.", "success")
+    flash("Track entry deleted. Stored Tigris files are not automatically deleted.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
