@@ -38,30 +38,14 @@
         <div id="empty-state" class="empty-state" hidden><span class="empty-symbol">∅</span><h3>No tracks found</h3><p>Try another search, or check back later.</p></div>
       </div>
 
-      <aside class="player-card" aria-label="Now playing">
-        <div class="player-topline"><span class="eyebrow">NOW PLAYING</span><span id="player-status" class="player-status">READY WHEN YOU ARE</span></div>
-        <div id="visual-stage" class="visual-stage">
-          <div class="stage-orbit orbit-a"></div><div class="stage-orbit orbit-b"></div><div class="stage-core"><span>B.</span></div>
-          <div class="stage-caption">BITBLOCK AUDIO</div>
-          <video id="music-video" playsinline controls hidden></video>
-        </div>
-        <div class="now-playing-info">
-          <p class="eyebrow">SELECTED TRACK</p>
-          <h2 id="now-title">Choose a track</h2>
-          <p id="now-artist" class="muted">Your next favourite might be here.</p>
-          <p id="now-description" class="track-description">Pick something from the archive to start listening.</p>
-        </div>
-        <audio id="audio-player" preload="none"></audio>
-        <div class="player-controls">
-          <button id="play-button" class="play-button" type="button" aria-label="Play" disabled><span id="play-icon">▶</span></button>
-          <div class="timeline-wrap">
-            <div class="time-row"><span id="current-time">0:00</span><span id="duration">0:00</span></div>
-            <input id="seek-bar" class="range" type="range" min="0" max="1000" value="0" aria-label="Seek through track" disabled>
-          </div>
-        </div>
-        <div class="player-footer"><span><i class="sound-dot"></i> WAV AUDIO</span><span id="video-label">AUDIO EXPERIENCE</span></div>
+      <aside class="player-card archive-note" aria-label="Playback information">
+        <div class="player-topline"><span class="eyebrow">YOUR LISTENING ROOM</span><span class="player-status">READY WHEN YOU ARE</span></div>
+        <div class="visual-stage"><div class="stage-orbit orbit-a"></div><div class="stage-orbit orbit-b"></div><div class="stage-core"><span>B.</span></div><div class="stage-caption">BITBLOCK AUDIO</div></div>
+        <div class="now-playing-info"><p class="eyebrow">PICK YOUR EXPERIENCE</p><h2>Music, your way.</h2><p class="track-description">Choose a track from the archive. Listen with synchronized lyrics, or watch its music video when one is available.</p></div>
+        <div class="player-footer"><span><i class="sound-dot"></i> WAV AUDIO</span><span>OPTIONAL VIDEO + LYRICS</span></div>
       </aside>
     </section>
+    <dialog id="playback-choice" class="playback-dialog" aria-labelledby="choice-title"><form method="dialog" class="choice-card"><button class="choice-close" aria-label="Close" value="cancel">×</button><p class="eyebrow">CHOOSE YOUR EXPERIENCE</p><h2 id="choice-title">How would you like to listen?</h2><p id="choice-track" class="muted"></p><div class="choice-actions"><button id="choose-audio" class="choice-button" value="audio" type="button"><span>♫</span><strong>Audio only</strong><small>Listen with optional synced lyrics</small></button><button id="choose-video" class="choice-button" value="video" type="button"><span>▶</span><strong>Watch video</strong><small>Play the music video</small></button></div></form></dialog>
     <footer class="site-footer"><span>BUILT FOR THE LOVE OF MUSIC.</span><span>BITBLOCK © 2026</span></footer>
   </main>
 </body>
