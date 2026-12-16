@@ -435,11 +435,11 @@ with app.app_context():
     db.create_all()
     # Lightweight forward migration for existing SQLite deployments.
     inspector = inspect(db.engine)
-    if "songs" in inspector.get_table_names():
-        columns = {column["name"] for column in inspector.get_columns("songs")}
+    if "song" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("song")}
         if "lyrics_key" not in columns:
             with db.engine.begin() as connection:
-                connection.exec_driver_sql("ALTER TABLE songs ADD COLUMN lyrics_key VARCHAR(500)")
+                connection.exec_driver_sql("ALTER TABLE song ADD COLUMN lyrics_key VARCHAR(500)")
 
 
 if __name__ == "__main__":
