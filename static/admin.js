@@ -71,7 +71,7 @@
   async function uploadTrackFiles(songId, files) {
     if (!files.length) return;
     const details = files.map(({ role, file }) => ({
-      role, content_type: file.type || (role === "lyrics" ? "text/plain" : ""), size: file.size
+      role, content_type: role === "lyrics" ? "text/plain" : file.type, size: file.size
     }));
     const signed = await postJSON("/admin/api/songs/" + songId + "/presign", { files: details });
     const completed = [];
