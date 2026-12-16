@@ -19,6 +19,7 @@
       {% if messages %}{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}{% endif %}
     {% endwith %}
     <form method="post" class="auth-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <label for="password">ADMIN PASSWORD</label>
       <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required autofocus>
       <button class="primary-button" type="submit">Enter dashboard <span>↗</span></button>
