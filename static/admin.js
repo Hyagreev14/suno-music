@@ -4,7 +4,8 @@
   const limits = {
     audio: { max: 150 * 1024 * 1024, extensions: [".wav"], label: "WAV audio" },
     cover: { max: 12 * 1024 * 1024, extensions: [".jpg", ".jpeg", ".png", ".webp"], label: "artwork" },
-    video: { max: 500 * 1024 * 1024, extensions: [".mp4", ".webm", ".mov"], label: "music video" }
+    video: { max: 500 * 1024 * 1024, extensions: [".mp4", ".webm", ".mov"], label: "music video" },
+    lyrics: { max: 2 * 1024 * 1024, extensions: [".lrc"], label: "LRC lyrics" }
   };
 
   function showNotice(message, kind = "info") {
@@ -25,7 +26,7 @@
   }
 
   function selectedFiles(form) {
-    return ["audio", "cover", "video"]
+    return ["audio", "cover", "video", "lyrics"]
       .map(role => ({ role, file: form.elements[role]?.files?.[0] }))
       .filter(item => item.file);
   }
@@ -40,7 +41,7 @@
       if (!file.size || file.size > rule.max) {
         throw new Error(rule.label + " must be smaller than " + Math.floor(rule.max / 1024 / 1024) + " MB.");
       }
-      if (!file.type) {
+      if (!file.type && role !== "lyrics") {
         throw new Error("Your browser could not identify the " + rule.label + " file type. Try another file.");
       }
     }
@@ -70,7 +71,7 @@
   async function uploadTrackFiles(songId, files) {
     if (!files.length) return;
     const details = files.map(({ role, file }) => ({
-      role, content_type: file.type, size: file.size
+      role, content_type: file.type || (role === "lyrics" ? "text/plain" : ""), size: file.size
     }));
     const signed = await postJSON("/admin/api/songs/" + songId + "/presign", { files: details });
     const completed = [];
