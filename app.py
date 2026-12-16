@@ -16,6 +16,9 @@ app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-change-this-before-deploying"),
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 
@@ -37,6 +40,7 @@ class Song(db.Model):
     cover_key = db.Column(db.String(500), nullable=True)
     audio_key = db.Column(db.String(500), nullable=True)
     video_key = db.Column(db.String(500), nullable=True)
+    lyrics_key = db.Column(db.String(500), nullable=True)
     published = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -61,6 +65,11 @@ UPLOAD_RULES = {
         "max_bytes": 500 * 1024 * 1024,
         "types": {"video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"},
         "column": "video_key",
+    },
+    "lyrics": {
+        "max_bytes": 2 * 1024 * 1024,
+        "types": {"text/plain": "lrc", "application/octet-stream": "lrc"},
+        "column": "lyrics_key",
     },
 }
 
@@ -134,6 +143,7 @@ def security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Cache-Control", "no-store" if request.path.startswith("/admin") else "public, max-age=60")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     return response
 
@@ -145,7 +155,6 @@ def index():
 
 @app.get("/api/songs")
 def api_songs():
-    # Playback response contract is intentionally left as-is for the later player implementation.
     songs = Song.query.filter_by(published=True).order_by(Song.created_at.desc()).all()
     return jsonify([
         {
@@ -154,11 +163,55 @@ def api_songs():
             "artist": song.artist,
             "description": song.description,
             "cover_url": signed_file_url(song.cover_key),
-            "audio_url": signed_file_url(song.audio_key),
-            "video_url": signed_file_url(song.video_key) if song.video_key else None,
+            "has_video": bool(song.video_key),
+            "has_lyrics": bool(song.lyrics_key),
         }
         for song in songs
     ])
+
+
+def public_song_or_404(song_id):
+    song = db.get_or_404(Song, song_id)
+    if not song.published or not song.audio_key:
+        abort(404)
+    return song
+
+
+@app.get("/api/songs/<int:song_id>")
+def api_song(song_id):
+    song = public_song_or_404(song_id)
+    return jsonify({
+        "id": song.id,
+        "title": song.title,
+        "artist": song.artist,
+        "description": song.description,
+        "cover_url": signed_file_url(song.cover_key),
+        "audio_url": signed_file_url(song.audio_key),
+        "video_url": signed_file_url(song.video_key) if song.video_key else None,
+        "lyrics_url": signed_file_url(song.lyrics_key) if song.lyrics_key else None,
+        "has_video": bool(song.video_key),
+        "has_lyrics": bool(song.lyrics_key),
+    })
+
+
+@app.get("/audio_player.html")
+def audio_player():
+    song_id = request.args.get("id", type=int)
+    if not song_id:
+        abort(404)
+    song = public_song_or_404(song_id)
+    return render_template("audio_player.html", song_id=song.id)
+
+
+@app.get("/video_player.html")
+def video_player():
+    song_id = request.args.get("id", type=int)
+    if not song_id:
+        abort(404)
+    song = public_song_or_404(song_id)
+    if not song.video_key:
+        abort(404)
+    return render_template("video_player.html", song_id=song.id)
 
 
 @app.route("/admin/login", methods=["GET", "POST"])
