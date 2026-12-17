@@ -7,7 +7,7 @@
   let lyricLines = [], activeLine = -1;
 
   const timeValue = value => {
-    const match = String(value).match(/^(\\d{1,3}):(\\d{2})(?:\\.(\\d{1,3}))?$/);
+    const match = String(value).match(/^(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?$/);
     if (!match) return null;
     return Number(match[1]) * 60 + Number(match[2]) + (match[3] ? Number("0." + match[3]) : 0);
   };
@@ -17,21 +17,21 @@
   function parseLrc(source) {
     const lines = [];
     let offset = 0;
-    for (const raw of source.replace(/^\\uFEFF/, "").split(/\\r?\\n/)) {
-      const offsetMatch = raw.match(/^\\[offset:([+-]?\\d+)\\]/i);
+    for (const raw of source.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+      const offsetMatch = raw.match(/^\[offset:([+-]?\d+)\]/i);
       if (offsetMatch) { offset = Number(offsetMatch[1]) / 1000; continue; }
-      const stamps = [...raw.matchAll(/\\[(\\d{1,3}:\\d{2}(?:\\.\\d{1,3})?)\\]/g)];
+      const stamps = [...raw.matchAll(/\[(\d{1,3}:\d{2}(?:\.\d{1,3})?)\]/g)];
       if (!stamps.length) continue;
       const content = raw.slice(stamps[stamps.length - 1].index + stamps[stamps.length - 1][0].length);
-      if (!content.trim() || /^\\[(ti|ar|al|by|re|ve|length|la):/i.test(content)) continue;
+      if (!content.trim() || /^\[(ti|ar|al|by|re|ve|length|la):/i.test(content)) continue;
       const tokens = [];
-      const pattern = /<((?:\\d{1,3}:)?\\d{1,3}:\\d{2}(?:\\.\\d{1,3})?)>([^<]*)/g;
+      const pattern = /<((?:\d{1,3}:)?\d{1,3}:\d{2}(?:\.\d{1,3})?)>([^<]*)/g;
       let match;
       while ((match = pattern.exec(content)) !== null) {
         const at = timeValue(match[1]);
         if (at !== null && match[2]) tokens.push({ at: at + offset, text: match[2] });
       }
-      const cleanText = content.replace(/<((?:\\d{1,3}:)?\\d{1,3}:\\d{2}(?:\\.\\d{1,3})?)>/g, "");
+      const cleanText = content.replace(/<((?:\d{1,3}:)?\d{1,3}:\d{2}(?:\.\d{1,3})?)>/g, "");
       for (const item of stamps) {
         const at = timeValue(item[1]);
         if (at !== null) lines.push({ at: at + offset, text: cleanText, tokens });
