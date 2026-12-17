@@ -44,7 +44,8 @@ class Song(db.Model):
     video_url = db.Column(db.String(1000), nullable=True)
     audio_url = db.Column(db.String(1000), nullable=True)
     cover_url = db.Column(db.String(1000), nullable=True)
-    lyrics_url = db.Column(db.String(1000), nullable=True)
+    lyrics_url = db.Column(db.String(1000), nullable=True)  # Legacy external lyrics URL
+    lyrics_text = db.Column(db.Text, nullable=True)
     published = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -110,7 +111,7 @@ def api_songs():
             "description": song.description,
             "cover_url": song.cover_url,
             "has_video": bool(song.video_url),
-            "has_lyrics": bool(song.lyrics_url),
+            "has_lyrics": bool(song.lyrics_text or song.lyrics_url),
         }
         for song in songs
     ])
@@ -134,10 +135,21 @@ def api_song(song_id):
         "cover_url": song.cover_url,
         "audio_url": song.audio_url,
         "video_url": song.video_url,
-        "lyrics_url": song.lyrics_url,
         "has_video": bool(song.video_url),
-        "has_lyrics": bool(song.lyrics_url),
+        "has_lyrics": bool(song.lyrics_text or song.lyrics_url),
     })
+
+
+@app.get("/api/songs/<int:song_id>/lyrics")
+def api_song_lyrics(song_id):
+    song = public_song_or_404(song_id)
+    if song.lyrics_text:
+        response = app.response_class(song.lyrics_text, mimetype="text/plain; charset=utf-8")
+        response.headers["Cache-Control"] = "public, max-age=300"
+        return response
+    if song.lyrics_url:
+        return jsonify({"lyrics_url": song.lyrics_url})
+    abort(404)
 
 
 @app.get("/audio_player.html")
@@ -232,6 +244,32 @@ def api_create_song():
     return jsonify({"id": song.id, "message": "Track draft created."}), 201
 
 
+@app.post("/admin/api/songs/<int:song_id>/lyrics")
+@admin_required
+def api_upload_song_lyrics(song_id):
+    song = db.get_or_404(Song, song_id)
+    uploaded = request.files.get("lyrics_file")
+    if not uploaded or not uploaded.filename:
+        return jsonify({"error": "Choose an .lrc file to upload."}), 400
+    if not uploaded.filename.lower().endswith(".lrc"):
+        return jsonify({"error": "Only .lrc files are supported."}), 400
+    raw = uploaded.read(256 * 1024 + 1)
+    if len(raw) > 256 * 1024:
+        return jsonify({"error": "The LRC file must be 256 KB or smaller."}), 400
+    try:
+        lyrics = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return jsonify({"error": "The LRC file must use UTF-8 encoding."}), 400
+    if not lyrics.strip():
+        return jsonify({"error": "The LRC file is empty."}), 400
+    if not __import__("re").search(r"\\[\\d{1,3}:\\d{2}(?:\\.\\d{1,3})?\\]", lyrics):
+        return jsonify({"error": "No valid LRC line timestamps were found."}), 400
+    song.lyrics_text = lyrics
+    song.lyrics_url = None
+    db.session.commit()
+    return jsonify({"id": song.id, "message": "LRC lyrics uploaded and saved."})
+
+
 @app.post("/admin/api/songs/<int:song_id>")
 @admin_required
 def api_update_song(song_id):
@@ -289,6 +327,11 @@ def health():
 
 with app.app_context():
     db.create_all()
+    # db.create_all() does not add columns to existing SQLite databases.
+    from sqlalchemy import inspect
+    if "lyrics_text" not in {column["name"] for column in inspect(db.engine).get_columns("song")}:
+        with db.engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE song ADD COLUMN lyrics_text TEXT")
 
 
 if __name__ == "__main__":
