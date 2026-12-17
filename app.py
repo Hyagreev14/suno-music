@@ -1,6 +1,7 @@
 import os
 import secrets
 import uuid
+from urllib.parse import urlparse
 from datetime import timedelta
 from functools import wraps
 
@@ -47,7 +48,8 @@ class Song(db.Model):
     description = db.Column(db.Text, nullable=False, default="")
     cover_key = db.Column(db.String(500), nullable=True)
     audio_key = db.Column(db.String(500), nullable=True)
-    video_key = db.Column(db.String(500), nullable=True)
+    video_key = db.Column(db.String(500), nullable=True)  # Legacy Tigris videos
+    video_url = db.Column(db.String(1000), nullable=True)
     lyrics_key = db.Column(db.String(500), nullable=True)
     published = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
@@ -68,11 +70,6 @@ UPLOAD_RULES = {
         "max_bytes": 12 * 1024 * 1024,
         "types": {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"},
         "column": "cover_key",
-    },
-    "video": {
-        "max_bytes": 500 * 1024 * 1024,
-        "types": {"video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"},
-        "column": "video_key",
     },
     "lyrics": {
         "max_bytes": 2 * 1024 * 1024,
@@ -171,7 +168,7 @@ def api_songs():
             "artist": song.artist,
             "description": song.description,
             "cover_url": signed_file_url(song.cover_key),
-            "has_video": bool(song.video_key),
+            "has_video": bool(song.video_url or song.video_key),
             "has_lyrics": bool(song.lyrics_key),
         }
         for song in songs
@@ -195,9 +192,9 @@ def api_song(song_id):
         "description": song.description,
         "cover_url": signed_file_url(song.cover_key),
         "audio_url": signed_file_url(song.audio_key),
-        "video_url": signed_file_url(song.video_key) if song.video_key else None,
+        "video_url": song.video_url or (signed_file_url(song.video_key) if song.video_key else None),
         "lyrics_url": signed_file_url(song.lyrics_key) if song.lyrics_key else None,
-        "has_video": bool(song.video_key),
+        "has_video": bool(song.video_url or song.video_key),
         "has_lyrics": bool(song.lyrics_key),
     })
 
@@ -264,6 +261,14 @@ def read_song_data(data, song):
     song.title = title
     song.artist = artist or "Unknown artist"
     song.description = description
+
+    video_url = (data.get("video_url") or "").strip()
+    if video_url:
+        parsed = urlparse(video_url)
+        if (len(video_url) > 1000 or parsed.scheme != "https" or not parsed.netloc
+                or not parsed.path.lower().endswith(".mp4")):
+            raise ValueError("Enter a direct HTTPS .mp4 URL (for example, https://files.catbox.moe/example.mp4).")
+    song.video_url = video_url or None
 
 
 @app.post("/admin/api/songs")
@@ -437,9 +442,11 @@ with app.app_context():
     inspector = inspect(db.engine)
     if "song" in inspector.get_table_names():
         columns = {column["name"] for column in inspector.get_columns("song")}
-        if "lyrics_key" not in columns:
-            with db.engine.begin() as connection:
+        with db.engine.begin() as connection:
+            if "lyrics_key" not in columns:
                 connection.exec_driver_sql("ALTER TABLE song ADD COLUMN lyrics_key VARCHAR(500)")
+            if "video_url" not in columns:
+                connection.exec_driver_sql("ALTER TABLE song ADD COLUMN video_url VARCHAR(1000)")
 
 
 if __name__ == "__main__":
