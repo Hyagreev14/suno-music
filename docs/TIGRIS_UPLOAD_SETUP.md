@@ -1,81 +1,34 @@
-# Tigris upload setup
+# Catbox direct-media setup
 
-The admin dashboard uploads WAV audio, artwork, and synchronized lyrics directly from the browser to the private Tigris bucket using short-lived presigned PUT URLs. Music videos are **not uploaded to Tigris**: paste a direct HTTPS URL ending in `.mp4` into the track's Music Video URL field instead.
+The admin dashboard stores direct Catbox URLs for every media asset. Flask does not upload, proxy, or download media.
 
-## 1. Server environment
+## Supported media URLs
 
-Set these environment variables on the machine running Flask:
+- WAV audio: direct HTTPS URL ending in `.wav` (required before publishing)
+- Artwork: direct HTTPS URL ending in `.jpg`, `.jpeg`, `.png`, or `.webp`
+- Music video: direct HTTPS URL ending in `.mp4`
+- Synchronized lyrics: direct HTTPS URL ending in `.lrc` or `.txt`
 
-- `TIGRIS_ACCESS_KEY_ID`
-- `TIGRIS_SECRET_ACCESS_KEY`
-- `TIGRIS_BUCKET=suno-music-library`
-- `TIGRIS_ENDPOINT=https://t3.storage.dev`
-- `TIGRIS_REGION=auto`
+Paste the direct file URL from Catbox into the matching field in `/admin`. Do not paste a Catbox page URL or a video watch page.
 
-Keep the secret access key on the server. Never put it in browser JavaScript or commit it to Git.
+## How it works
 
-## 2. Configure bucket CORS
+1. Upload each media file to Catbox separately.
+2. Paste its direct file URL into the track editor.
+3. Flask validates HTTPS and the file extension, then stores the URL in the song database.
+4. The public API returns those URLs and the browser loads media directly from Catbox using native HTML audio/video elements.
+5. LRC files are fetched by the browser and parsed for synchronized lyrics.
 
-Browser uploads are cross-origin requests. In the Tigris bucket's CORS settings, add a rule for the exact origin(s) where this website is hosted. Include your local development origin while testing, and your deployed website origin when available.
+Existing Tigris-backed songs remain readable through their legacy storage keys. Edit each song and add direct URLs to migrate its assets. No Tigris credentials are needed for new URL-based media.
 
-Example S3-compatible CORS JSON (replace the example origins with the exact origins you use):
+## Important hosting notes
 
-```json
-[
-  {
-    "AllowedOrigins": [
-      "http://localhost:5000",
-      "https://your-real-site.example"
-    ],
-    "AllowedMethods": ["PUT", "GET", "HEAD"],
-    "AllowedHeaders": ["Content-Type"],
-    "ExposeHeaders": ["ETag"],
-    "MaxAgeSeconds": 3600
-  }
-]
-```
+- Catbox's published terms specifically restrict using Catbox as a source for videos streamed on sites other than files.catbox.moe directly without prior approval. A private, non-monetized site is not automatically exempt from that video clause. Get permission before using Catbox-hosted MVs in this external player.
+- Catbox is not a guaranteed CDN or permanent backup. Keep original WAV, MP4, artwork and LRC files elsewhere.
+- A URL can pass the app's extension check and still fail in a browser if the host blocks hotlinking, CORS requests (needed for LRC fetch), byte-range requests (useful for media seeking), or the relevant MIME type.
+- Anyone who can access the private site may be able to copy the public Catbox URLs. Do not upload sensitive material.
+- Deleting a track does not delete its Catbox files. Legacy Tigris objects are not automatically migrated or deleted.
 
-Avoid using `*` for origins on a private media bucket.
+## Deployment
 
-## 3. Upload limits
-
-- WAV audio: 150 MB maximum
-- Artwork: 12 MB maximum (JPG, PNG, WebP)
-- Synchronized lyrics: 2 MB maximum (`.lrc`, plain text)
-- Music videos: paste a direct HTTPS URL ending in `.mp4` (the URL is stored in the song database)
-
-The WAV is required for a new track. Artwork, music videos, and LRC lyrics are optional.
-
-## 4. How the media flow works
-
-1. The admin saves track metadata and, optionally, a direct MP4 URL.
-2. Flask validates that the video URL uses HTTPS and its path ends in `.mp4`.
-3. The admin uploads selected WAV, artwork, and LRC files directly to Tigris.
-4. Flask verifies each uploaded object and stores its Tigris key. It stores the MP4 URL separately in `song.video_url`.
-5. The public song API returns the direct MP4 URL to the custom HTML5 video player.
-
-Use a direct media-file URL, not a video watch page or an embedded YouTube URL. The media host must permit playback from this website and support browser video requests (including byte-range requests for reliable seeking).
-
-## 5. Playback and synchronized lyrics
-
-- Selecting a track without a video opens `audio_player.html` directly.
-- Selecting a track with a video offers Audio Only or Video. Video opens `video_player.html`.
-- The video player uses the native HTML5 `<video>` element and the URL returned by the songs API.
-- The audio and video pages support play/pause, seeking, volume, and playback speed.
-- An optional `.lrc` file can contain standard line timestamps such as `[00:12.50]Words here`, or word-level timestamps such as `[00:09.96]<00:09.96>One <00:10.14>year...`.
-- Word-level timestamps are preserved and highlighted individually. Both line-level and word-level lyric entries can be clicked to seek playback.
-- The API generates short-lived signed GET URLs for WAV, artwork, and LRC files. Ensure bucket CORS permits GET from the deployed site origin so the browser can fetch the LRC file.
-
-## 6. Production settings
-
-- Set a unique, randomly generated `SECRET_KEY`; the app refuses to start in production mode without one.
-- Set `COOKIE_SECURE=1` when served over HTTPS. Use `COOKIE_SECURE=0` only for local HTTP development.
-- Keep `FLASK_DEBUG=0` in production and run behind a production WSGI server such as Gunicorn.
-- Set `ADMIN_PASSWORD_HASH` to a Werkzeug password hash, not the plaintext password.
-- Configure `DATABASE_URL` to a persistent database for deployment. Startup migrations add the optional lyrics key and video URL columns to existing songs tables.
-
-## 7. Important notes
-
-- Tigris bucket CORS applies to WAV, artwork, and LRC uploads/downloads. The external video host has its own playback and CORS/range-request behavior.
-- A track cannot be published until its WAV has been uploaded.
-- Deleting a track entry does not currently delete its Tigris objects. Remove those objects separately if needed.
+Keep the Flask `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `DATABASE_URL`, and secure-cookie settings configured as before. Startup migration adds `audio_url`, `cover_url`, and `lyrics_url` columns to existing song tables.
