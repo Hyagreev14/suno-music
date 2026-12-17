@@ -4,7 +4,6 @@
   const limits = {
     audio: { max: 150 * 1024 * 1024, extensions: [".wav"], label: "WAV audio" },
     cover: { max: 12 * 1024 * 1024, extensions: [".jpg", ".jpeg", ".png", ".webp"], label: "artwork" },
-    video: { max: 500 * 1024 * 1024, extensions: [".mp4", ".webm", ".mov"], label: "music video" },
     lyrics: { max: 2 * 1024 * 1024, extensions: [".lrc"], label: "LRC lyrics" }
   };
 
@@ -26,7 +25,7 @@
   }
 
   function selectedFiles(form) {
-    return ["audio", "cover", "video", "lyrics"]
+    return ["audio", "cover", "lyrics"]
       .map(role => ({ role, file: form.elements[role]?.files?.[0] }))
       .filter(item => item.file);
   }
@@ -107,7 +106,8 @@
       const metadata = {
         title: form.elements.title.value,
         artist: form.elements.artist.value,
-        description: form.elements.description.value
+        description: form.elements.description.value,
+        video_url: form.elements.video_url.value.trim()
       };
 
       button.disabled = true;
@@ -119,7 +119,7 @@
           metadata
         );
         await uploadTrackFiles(saved.id, files);
-        showNotice(files.length ? "Track details saved and files uploaded to Tigris." : "Track details saved.", "success");
+        showNotice(files.length ? "Track details saved and files uploaded." : "Track details saved.", "success");
         window.location.reload();
       } catch (error) {
         showNotice(error.message + " Track details have been saved; open the track editor to retry any file uploads.", "error");
