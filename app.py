@@ -50,6 +50,9 @@ class Song(db.Model):
     audio_key = db.Column(db.String(500), nullable=True)
     video_key = db.Column(db.String(500), nullable=True)  # Legacy Tigris videos
     video_url = db.Column(db.String(1000), nullable=True)
+    audio_url = db.Column(db.String(1000), nullable=True)
+    cover_url = db.Column(db.String(1000), nullable=True)
+    lyrics_url = db.Column(db.String(1000), nullable=True)
     lyrics_key = db.Column(db.String(500), nullable=True)
     published = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
@@ -167,9 +170,9 @@ def api_songs():
             "title": song.title,
             "artist": song.artist,
             "description": song.description,
-            "cover_url": signed_file_url(song.cover_key),
+            "cover_url": song.cover_url or signed_file_url(song.cover_key),
             "has_video": bool(song.video_url or song.video_key),
-            "has_lyrics": bool(song.lyrics_key),
+            "has_lyrics": bool(song.lyrics_url or song.lyrics_key),
         }
         for song in songs
     ])
@@ -177,7 +180,7 @@ def api_songs():
 
 def public_song_or_404(song_id):
     song = db.get_or_404(Song, song_id)
-    if not song.published or not song.audio_key:
+    if not song.published or not (song.audio_url or song.audio_key):
         abort(404)
     return song
 
@@ -191,9 +194,9 @@ def api_song(song_id):
         "artist": song.artist,
         "description": song.description,
         "cover_url": signed_file_url(song.cover_key),
-        "audio_url": signed_file_url(song.audio_key),
+        "audio_url": song.audio_url or signed_file_url(song.audio_key),
         "video_url": song.video_url or (signed_file_url(song.video_key) if song.video_key else None),
-        "lyrics_url": signed_file_url(song.lyrics_key) if song.lyrics_key else None,
+        "lyrics_url": song.lyrics_url or (signed_file_url(song.lyrics_key) if song.lyrics_key else None),
         "has_video": bool(song.video_url or song.video_key),
         "has_lyrics": bool(song.lyrics_key),
     })
@@ -214,7 +217,7 @@ def video_player():
     if not song_id:
         abort(404)
     song = public_song_or_404(song_id)
-    if not song.video_key:
+    if not (song.video_url or song.video_key):
         abort(404)
     return render_template("video_player.html", song_id=song.id)
 
@@ -245,7 +248,18 @@ def admin_logout():
 @admin_required
 def admin_dashboard():
     songs = Song.query.order_by(Song.created_at.desc()).all()
-    return render_template("admin.html", songs=songs, storage_ready=storage_client() is not None)
+    return render_template("admin.html", songs=songs, storage_ready=True)
+
+
+def validate_media_url(value, label, extensions):
+    value = (value or "").strip()
+    if not value:
+        return None
+    parsed = urlparse(value)
+    if (len(value) > 1000 or parsed.scheme != "https" or not parsed.netloc
+            or not any(parsed.path.lower().endswith(ext) for ext in extensions)):
+        raise ValueError(f"Enter a direct HTTPS {label} URL ending in {", ".join(extensions)}.")
+    return value
 
 
 def read_song_data(data, song):
@@ -261,15 +275,10 @@ def read_song_data(data, song):
     song.title = title
     song.artist = artist or "Unknown artist"
     song.description = description
-
-    video_url = (data.get("video_url") or "").strip()
-    if video_url:
-        parsed = urlparse(video_url)
-        if (len(video_url) > 1000 or parsed.scheme != "https" or not parsed.netloc
-                or not parsed.path.lower().endswith(".mp4")):
-            raise ValueError("Enter a direct HTTPS .mp4 URL (for example, https://files.catbox.moe/example.mp4).")
-    song.video_url = video_url or None
-
+    song.audio_url = validate_media_url(data.get("audio_url"), "WAV audio", (".wav",))
+    song.cover_url = validate_media_url(data.get("cover_url"), "artwork", (".jpg", ".jpeg", ".png", ".webp"))
+    song.video_url = validate_media_url(data.get("video_url"), "music video", (".mp4",))
+    song.lyrics_url = validate_media_url(data.get("lyrics_url"), "lyrics", (".lrc", ".txt"))
 
 @app.post("/admin/api/songs")
 @admin_required
@@ -298,102 +307,6 @@ def api_update_song(song_id):
     return jsonify({"id": song.id, "message": "Track details saved."})
 
 
-@app.post("/admin/api/songs/<int:song_id>/presign")
-@admin_required
-def presign_uploads(song_id):
-    db.get_or_404(Song, song_id)
-    client = storage_client()
-    if not client:
-        return jsonify({"error": "Tigris is not configured. Check the server environment variables."}), 503
-    data = request.get_json(silent=True) or {}
-    files = data.get("files")
-    if not isinstance(files, list) or not files or len(files) > 4:
-        return jsonify({"error": "Choose one or more supported files."}), 400
-
-    uploads = []
-    seen_roles = set()
-    for item in files:
-        if not isinstance(item, dict):
-            return jsonify({"error": "Invalid upload details."}), 400
-        role = item.get("role")
-        content_type = (item.get("content_type") or "").lower().split(";")[0].strip()
-        try:
-            size = int(item.get("size", 0))
-        except (TypeError, ValueError):
-            size = 0
-        rule = UPLOAD_RULES.get(role)
-        if not rule or role in seen_roles:
-            return jsonify({"error": "Invalid or duplicate file type."}), 400
-        if content_type not in rule["types"]:
-            return jsonify({"error": f"Unsupported {role} file format."}), 400
-        if size <= 0 or size > rule["max_bytes"]:
-            limit_mb = rule["max_bytes"] // (1024 * 1024)
-            return jsonify({"error": f"{role.title()} file must be smaller than {limit_mb} MB."}), 400
-        seen_roles.add(role)
-        extension = rule["types"][content_type]
-        key = f"songs/{song_id}/{role}/{uuid.uuid4().hex}.{extension}"
-        try:
-            put_url = client.generate_presigned_url(
-                "put_object",
-                Params={
-                    "Bucket": bucket_name(),
-                    "Key": key,
-                    "ContentType": content_type,
-                },
-                ExpiresIn=900,
-            )
-        except Exception:
-            app.logger.exception("Could not create upload URL")
-            return jsonify({"error": "Tigris could not create an upload link."}), 502
-        uploads.append({
-            "role": role,
-            "key": key,
-            "url": put_url,
-            "content_type": content_type,
-            "size": size,
-        })
-    return jsonify({"uploads": uploads})
-
-
-@app.post("/admin/api/songs/<int:song_id>/complete")
-@admin_required
-def complete_uploads(song_id):
-    song = db.get_or_404(Song, song_id)
-    client = storage_client()
-    if not client:
-        return jsonify({"error": "Tigris is not configured."}), 503
-    data = request.get_json(silent=True) or {}
-    uploads = data.get("uploads")
-    if not isinstance(uploads, list) or not uploads or len(uploads) > 4:
-        return jsonify({"error": "No uploaded files were provided."}), 400
-
-    updates = {}
-    for item in uploads:
-        if not isinstance(item, dict):
-            return jsonify({"error": "Invalid uploaded file details."}), 400
-        role, key = item.get("role"), item.get("key")
-        rule = UPLOAD_RULES.get(role)
-        if not rule or role in updates or not isinstance(key, str):
-            return jsonify({"error": "Invalid or duplicate uploaded file type."}), 400
-        if not key.startswith(f"songs/{song_id}/{role}/") or ".." in key:
-            return jsonify({"error": "Upload key does not belong to this track."}), 400
-        try:
-            head = client.head_object(Bucket=bucket_name(), Key=key)
-        except Exception:
-            return jsonify({"error": f"Could not verify the uploaded {role} file in Tigris."}), 400
-        if head.get("ContentLength", 0) <= 0 or head.get("ContentLength", 0) > rule["max_bytes"]:
-            return jsonify({"error": f"The uploaded {role} file has an invalid size."}), 400
-        allowed_types = set(rule["types"])
-        if head.get("ContentType", "").lower().split(";")[0].strip() not in allowed_types:
-            return jsonify({"error": f"The uploaded {role} file has an unexpected content type."}), 400
-        updates[rule["column"]] = key
-
-    for column, key in updates.items():
-        setattr(song, column, key)
-    db.session.commit()
-    return jsonify({"message": "Files uploaded and linked to the track.", "uploaded": list(updates.keys())})
-
-
 @app.post("/admin/songs/<int:song_id>/edit")
 @admin_required
 def edit_song(song_id):
@@ -412,8 +325,8 @@ def edit_song(song_id):
 @admin_required
 def toggle_publish(song_id):
     song = db.get_or_404(Song, song_id)
-    if not song.published and not song.audio_key:
-        flash("Upload a WAV audio file before publishing this track.", "error")
+    if not song.published and not (song.audio_url or song.audio_key):
+        flash("Add a direct WAV URL before publishing this track.", "error")
         return redirect(url_for("admin_dashboard"))
     song.published = not song.published
     db.session.commit()
@@ -447,6 +360,9 @@ with app.app_context():
                 connection.exec_driver_sql("ALTER TABLE song ADD COLUMN lyrics_key VARCHAR(500)")
             if "video_url" not in columns:
                 connection.exec_driver_sql("ALTER TABLE song ADD COLUMN video_url VARCHAR(1000)")
+            for column in ("audio_url", "cover_url", "lyrics_url"):
+                if column not in columns:
+                    connection.exec_driver_sql(f"ALTER TABLE song ADD COLUMN {column} VARCHAR(1000)")
 
 
 if __name__ == "__main__":
