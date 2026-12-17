@@ -52,9 +52,12 @@
       if (line.tokens.length) {
         line.tokens.forEach((token, wordIndex) => {
           const button = document.createElement("button"); button.type = "button";
-          button.className = "lyric-word"; button.textContent = token.text;
+          button.className = "lyric-word";
+          const trailingSpace = token.text.match(/\s+$/)?.[0] || "";
+          button.textContent = token.text.slice(0, token.text.length - trailingSpace.length);
           button.dataset.word = wordIndex; button.setAttribute("aria-label", "Seek to " + token.text.trim());
           row.append(button);
+          if (trailingSpace) row.append(document.createTextNode(trailingSpace));
         });
       } else {
         const button = document.createElement("button"); button.type = "button";
