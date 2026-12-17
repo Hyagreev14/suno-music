@@ -1,16 +1,11 @@
 import os
 import secrets
-import uuid
 from urllib.parse import urlparse
 from datetime import timedelta
 from functools import wraps
-
-import boto3
-from botocore.config import Config
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
-from sqlalchemy import inspect
 
 load_dotenv()
 
@@ -46,14 +41,10 @@ class Song(db.Model):
     title = db.Column(db.String(180), nullable=False)
     artist = db.Column(db.String(180), nullable=False, default="BitBlock")
     description = db.Column(db.Text, nullable=False, default="")
-    cover_key = db.Column(db.String(500), nullable=True)
-    audio_key = db.Column(db.String(500), nullable=True)
-    video_key = db.Column(db.String(500), nullable=True)  # Legacy Tigris videos
     video_url = db.Column(db.String(1000), nullable=True)
     audio_url = db.Column(db.String(1000), nullable=True)
     cover_url = db.Column(db.String(1000), nullable=True)
     lyrics_url = db.Column(db.String(1000), nullable=True)
-    lyrics_key = db.Column(db.String(500), nullable=True)
     published = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -62,59 +53,6 @@ class Setting(db.Model):
     key = db.Column(db.String(80), primary_key=True)
     value = db.Column(db.Text, nullable=False, default="")
 
-
-UPLOAD_RULES = {
-    "audio": {
-        "max_bytes": 150 * 1024 * 1024,
-        "types": {"audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/vnd.wave": "wav"},
-        "column": "audio_key",
-    },
-    "cover": {
-        "max_bytes": 12 * 1024 * 1024,
-        "types": {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"},
-        "column": "cover_key",
-    },
-    "lyrics": {
-        "max_bytes": 2 * 1024 * 1024,
-        "types": {"text/plain": "lrc", "application/octet-stream": "lrc"},
-        "column": "lyrics_key",
-    },
-}
-
-
-def storage_client():
-    required = ["TIGRIS_ACCESS_KEY_ID", "TIGRIS_SECRET_ACCESS_KEY", "TIGRIS_BUCKET"]
-    if not all(os.environ.get(name) for name in required):
-        return None
-    return boto3.client(
-        "s3",
-        endpoint_url=os.environ.get("TIGRIS_ENDPOINT", "https://t3.storage.dev"),
-        aws_access_key_id=os.environ["TIGRIS_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["TIGRIS_SECRET_ACCESS_KEY"],
-        region_name=os.environ.get("TIGRIS_REGION", "auto"),
-        config=Config(signature_version="s3v4"),
-    )
-
-
-def bucket_name():
-    return os.environ.get("TIGRIS_BUCKET", "")
-
-
-def signed_file_url(key, expires=3600):
-    if not key:
-        return None
-    client = storage_client()
-    if not client:
-        return None
-    try:
-        return client.generate_presigned_url(
-            "get_object",
-            Params={"Bucket": bucket_name(), "Key": key},
-            ExpiresIn=expires,
-        )
-    except Exception:
-        app.logger.exception("Could not create a signed file URL")
-        return None
 
 
 def admin_required(view):
@@ -170,9 +108,9 @@ def api_songs():
             "title": song.title,
             "artist": song.artist,
             "description": song.description,
-            "cover_url": song.cover_url or signed_file_url(song.cover_key),
-            "has_video": bool(song.video_url or song.video_key),
-            "has_lyrics": bool(song.lyrics_url or song.lyrics_key),
+            "cover_url": song.cover_url,
+            "has_video": bool(song.video_url),
+            "has_lyrics": bool(song.lyrics_url),
         }
         for song in songs
     ])
@@ -180,7 +118,7 @@ def api_songs():
 
 def public_song_or_404(song_id):
     song = db.get_or_404(Song, song_id)
-    if not song.published or not (song.audio_url or song.audio_key):
+    if not song.published or not song.audio_url:
         abort(404)
     return song
 
@@ -194,11 +132,11 @@ def api_song(song_id):
         "artist": song.artist,
         "description": song.description,
         "cover_url": song.cover_url or signed_file_url(song.cover_key),
-        "audio_url": song.audio_url or signed_file_url(song.audio_key),
-        "video_url": song.video_url or (signed_file_url(song.video_key) if song.video_key else None),
-        "lyrics_url": song.lyrics_url or (signed_file_url(song.lyrics_key) if song.lyrics_key else None),
-        "has_video": bool(song.video_url or song.video_key),
-        "has_lyrics": bool(song.lyrics_url or song.lyrics_key),
+        "audio_url": song.audio_url,
+        "video_url": song.video_url,
+        "lyrics_url": song.lyrics_url,
+        "has_video": bool(song.video_url),
+        "has_lyrics": bool(song.lyrics_url),
     })
 
 
@@ -217,7 +155,7 @@ def video_player():
     if not song_id:
         abort(404)
     song = public_song_or_404(song_id)
-    if not (song.video_url or song.video_key):
+    if not song.video_url:
         abort(404)
     return render_template("video_player.html", song_id=song.id)
 
@@ -248,7 +186,7 @@ def admin_logout():
 @admin_required
 def admin_dashboard():
     songs = Song.query.order_by(Song.created_at.desc()).all()
-    return render_template("admin.html", songs=songs, storage_ready=True)
+    return render_template("admin.html", songs=songs)
 
 
 def validate_media_url(value, label, extensions):
@@ -325,7 +263,7 @@ def edit_song(song_id):
 @admin_required
 def toggle_publish(song_id):
     song = db.get_or_404(Song, song_id)
-    if not song.published and not (song.audio_url or song.audio_key):
+    if not song.published and not song.audio_url:
         flash("Add a direct WAV URL before publishing this track.", "error")
         return redirect(url_for("admin_dashboard"))
     song.published = not song.published
@@ -351,18 +289,6 @@ def health():
 
 with app.app_context():
     db.create_all()
-    # Lightweight forward migration for existing SQLite deployments.
-    inspector = inspect(db.engine)
-    if "song" in inspector.get_table_names():
-        columns = {column["name"] for column in inspector.get_columns("song")}
-        with db.engine.begin() as connection:
-            if "lyrics_key" not in columns:
-                connection.exec_driver_sql("ALTER TABLE song ADD COLUMN lyrics_key VARCHAR(500)")
-            if "video_url" not in columns:
-                connection.exec_driver_sql("ALTER TABLE song ADD COLUMN video_url VARCHAR(1000)")
-            for column in ("audio_url", "cover_url", "lyrics_url"):
-                if column not in columns:
-                    connection.exec_driver_sql(f"ALTER TABLE song ADD COLUMN {column} VARCHAR(1000)")
 
 
 if __name__ == "__main__":
