@@ -21,7 +21,7 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}{% endif %}
     {% endwith %}
-    <section class="storage-banner storage-ready"><span class="storage-icon">↗</span><div><strong>Direct media URLs</strong><p>Paste direct Catbox links for WAV, artwork, MP4 video and LRC lyrics.</p></div><span class="storage-state">URL MODE</span></section>
+    <section class="storage-banner storage-ready"><span class="storage-icon">↗</span><div><strong>Direct media URLs</strong><p>Use direct media URLs for WAV, artwork and MP4. Upload LRC files here; lyrics are stored with each track.</p></div><span class="storage-state">URL MODE</span></section>
     <div id="upload-notice" class="upload-notice" role="status" aria-live="polite" hidden></div>
     <div class="admin-grid">
       <section class="panel create-panel">
@@ -34,11 +34,11 @@
             <div class="upload-field"><label>WAV AUDIO URL <span>*</span></label><input name="audio_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-audio.wav" required><small>Direct HTTPS .wav link</small></div>
             <div class="upload-field"><label>ARTWORK URL <span>OPTIONAL</span></label><input name="cover_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-cover.jpg"><small>Direct HTTPS JPG, PNG or WebP link</small></div>
             <div class="upload-field"><label>MUSIC VIDEO URL <span>OPTIONAL</span></label><input name="video_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-video.mp4"><small>Direct HTTPS link ending in .mp4 · no YouTube/watch-page links</small></div>
-            <div class="upload-field"><label>SYNCED LYRICS URL <span>OPTIONAL</span></label><input name="lyrics_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-lyrics.lrc"><small>Direct HTTPS .lrc or .txt link</small></div>
+            <div class="upload-field"><label>SYNCED LYRICS FILE <span>OPTIONAL</span></label><input name="lyrics_file" type="file" accept=".lrc,text/plain"><small>Upload an .lrc file. Enhanced word-level timestamps are supported.</small></div>
           </div>
           <button class="primary-button" type="submit" >Save track & media links <span>↗</span></button>
         </form>
-        <p class="form-note">The WAV URL is required before publishing. All media is hosted externally; this site stores only direct URLs. Keep local backups.</p>
+        <p class="form-note">The WAV URL is required before publishing. Audio, artwork and video use direct URLs; uploaded LRC text is stored in the site database. Keep local backups.</p>
       </section>
       <section class="panel tracks-panel">
         <div class="panel-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Track entries</h2></div><span class="panel-index">02</span></div>
@@ -61,13 +61,13 @@
                     <span>WAV: {% if song.audio_url %}linked{% else %}not linked{% endif %}</span>
                     <span>Artwork: {% if song.cover_url %}linked{% else %}not linked{% endif %}</span>
                     <span>MV: {% if song.video_url %}linked{% else %}not linked{% endif %}</span>
-                    <span>Lyrics: {% if song.lyrics_url %}linked{% else %}not linked{% endif %}</span>
+                    <span>Lyrics: {% if song.lyrics_text %}uploaded{% elif song.lyrics_url %}legacy URL{% else %}not linked{% endif %}</span>
                   </div>
                   <div class="upload-fields">
                     <div class="upload-field"><label>WAV AUDIO URL</label><input name="audio_url" type="url" maxlength="1000" value="{{ song.audio_url or '' }}" placeholder="https://files.catbox.moe/your-audio.wav"><small>Direct HTTPS .wav link</small></div>
                     <div class="upload-field"><label>ARTWORK URL</label><input name="cover_url" type="url" maxlength="1000" value="{{ song.cover_url or '' }}" placeholder="https://files.catbox.moe/your-cover.jpg"><small>Direct HTTPS image link</small></div>
                     <div class="upload-field"><label>MUSIC VIDEO URL</label><input name="video_url" type="url" maxlength="1000" value="{{ song.video_url or '' }}" placeholder="https://files.catbox.moe/your-video.mp4"><small>Direct HTTPS link ending in .mp4 · leave blank to unlink a direct URL</small></div>
-                    <div class="upload-field"><label>SYNCED LYRICS URL</label><input name="lyrics_url" type="url" maxlength="1000" value="{{ song.lyrics_url or '' }}" placeholder="https://files.catbox.moe/your-lyrics.lrc"><small>Direct HTTPS .lrc or .txt link</small></div>
+                    <div class="upload-field"><label>REPLACE LYRICS FILE</label><input name="lyrics_file" type="file" accept=".lrc,text/plain"><small>{% if song.lyrics_text %}An LRC file is already uploaded. Choose another file to replace it.{% elif song.lyrics_url %}This track still uses its legacy external lyrics URL; uploading an LRC replaces it.{% else %}Upload an .lrc file. Enhanced word-level timestamps are supported.{% endif %}</small></div>
                   </div>
                   <button class="small-button save-button" type="submit">Save details & media URLs</button>
                 </form>
