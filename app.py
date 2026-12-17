@@ -193,12 +193,12 @@ def api_song(song_id):
         "title": song.title,
         "artist": song.artist,
         "description": song.description,
-        "cover_url": signed_file_url(song.cover_key),
+        "cover_url": song.cover_url or signed_file_url(song.cover_key),
         "audio_url": song.audio_url or signed_file_url(song.audio_key),
         "video_url": song.video_url or (signed_file_url(song.video_key) if song.video_key else None),
         "lyrics_url": song.lyrics_url or (signed_file_url(song.lyrics_key) if song.lyrics_key else None),
         "has_video": bool(song.video_url or song.video_key),
-        "has_lyrics": bool(song.lyrics_key),
+        "has_lyrics": bool(song.lyrics_url or song.lyrics_key),
     })
 
 
@@ -340,7 +340,7 @@ def delete_song(song_id):
     song = db.get_or_404(Song, song_id)
     db.session.delete(song)
     db.session.commit()
-    flash("Track entry deleted. Stored Tigris files are not automatically deleted.", "success")
+    flash("Track entry deleted. Catbox files are not automatically deleted.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
