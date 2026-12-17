@@ -36,7 +36,7 @@
             <div class="upload-field"><label>MUSIC VIDEO URL <span>OPTIONAL</span></label><input name="video_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-video.mp4"><small>Direct HTTPS link ending in .mp4 · no YouTube/watch-page links</small></div>
             <div class="upload-field"><label>SYNCED LYRICS URL <span>OPTIONAL</span></label><input name="lyrics_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-lyrics.lrc"><small>Direct HTTPS .lrc or .txt link</small></div>
           </div>
-          <button class="primary-button" type="submit" {% if not storage_ready %}disabled{% endif %}>Save track & media links <span>↗</span></button>
+          <button class="primary-button" type="submit" >Save track & media links <span>↗</span></button>
         </form>
         <p class="form-note">The WAV URL is required before publishing. All media is hosted externally; this site stores only direct URLs. Keep local backups.</p>
       </section>
@@ -58,10 +58,10 @@
                   <label>ARTIST</label><input name="artist" maxlength="180" value="{{ song.artist }}">
                   <label>DESCRIPTION</label><textarea name="description" rows="3" maxlength="5000">{{ song.description }}</textarea>
                   <div class="media-status">
-                    <span>WAV: {% if song.audio_url or song.audio_key %}linked{% else %}not linked{% endif %}</span>
-                    <span>Artwork: {% if song.cover_url or song.cover_key %}linked{% else %}not linked{% endif %}</span>
-                    <span>MV: {% if song.video_url %}direct URL linked{% elif song.video_key %}legacy Tigris video{% else %}not linked{% endif %}</span>
-                    <span>Lyrics: {% if song.lyrics_url or song.lyrics_key %}linked{% else %}not linked{% endif %}</span>
+                    <span>WAV: {% if song.audio_url %}linked{% else %}not linked{% endif %}</span>
+                    <span>Artwork: {% if song.cover_url %}linked{% else %}not linked{% endif %}</span>
+                    <span>MV: {% if song.video_url %}linked{% else %}not linked{% endif %}</span>
+                    <span>Lyrics: {% if song.lyrics_url %}linked{% else %}not linked{% endif %}</span>
                   </div>
                   <div class="upload-fields">
                     <div class="upload-field"><label>WAV AUDIO URL</label><input name="audio_url" type="url" maxlength="1000" value="{{ song.audio_url or '' }}" placeholder="https://files.catbox.moe/your-audio.wav"><small>Direct HTTPS .wav link</small></div>
