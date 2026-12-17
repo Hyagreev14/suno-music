@@ -131,7 +131,7 @@ def api_song(song_id):
         "title": song.title,
         "artist": song.artist,
         "description": song.description,
-        "cover_url": song.cover_url or signed_file_url(song.cover_key),
+        "cover_url": song.cover_url,
         "audio_url": song.audio_url,
         "video_url": song.video_url,
         "lyrics_url": song.lyrics_url,
