@@ -17,15 +17,11 @@
     <nav class="top-nav"><a class="admin-link" href="/">View website ↗</a><form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Sign out</button></form></nav>
   </header>
   <main class="shell dashboard-main">
-    <section class="dashboard-heading"><div><p class="eyebrow">CONTROL ROOM</p><h1>Library</h1><p class="muted">Manage track details and media. Public playback is being built separately.</p></div><div class="dashboard-count"><strong>{{ songs|length }}</strong><span>TRACK ENTRIES</span></div></section>
+    <section class="dashboard-heading"><div><p class="eyebrow">CONTROL ROOM</p><h1>Library</h1><p class="muted">Manage your tracks and their direct Catbox media links.</p></div><div class="dashboard-count"><strong>{{ songs|length }}</strong><span>TRACK ENTRIES</span></div></section>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}{% endif %}
     {% endwith %}
-    <section class="storage-banner {% if storage_ready %}storage-ready{% else %}storage-pending{% endif %}">
-      <span class="storage-icon">{% if storage_ready %}✓{% else %}⌁{% endif %}</span>
-      <div><strong>{% if storage_ready %}Tigris credentials detected{% else %}Tigris not configured{% endif %}</strong><p>{% if storage_ready %}Files upload directly from this browser to your private bucket.{% else %}Add your Tigris credentials to the server environment to enable uploads.{% endif %}</p></div>
-      <span class="storage-state">{% if storage_ready %}CONNECTED{% else %}SETUP NEEDED{% endif %}</span>
-    </section>
+    <section class="storage-banner storage-ready"><span class="storage-icon">↗</span><div><strong>Direct media URLs</strong><p>Paste direct Catbox links for WAV, artwork, MP4 video and LRC lyrics.</p></div><span class="storage-state">URL MODE</span></section>
     <div id="upload-notice" class="upload-notice" role="status" aria-live="polite" hidden></div>
     <div class="admin-grid">
       <section class="panel create-panel">
@@ -35,14 +31,14 @@
           <label>ARTIST</label><input name="artist" maxlength="180" value="SkyX1" placeholder="Artist name">
           <label>DESCRIPTION</label><textarea name="description" rows="4" maxlength="5000" placeholder="A short note about this track…"></textarea>
           <div class="upload-fields">
-            <div class="upload-field"><label>WAV AUDIO <span>*</span></label><input name="audio" type="file" accept=".wav,audio/wav,audio/x-wav" data-role="audio"><small>WAV only · up to 150 MB</small></div>
-            <div class="upload-field"><label>ARTWORK <span>OPTIONAL</span></label><input name="cover" type="file" accept="image/jpeg,image/png,image/webp" data-role="cover"><small>JPG, PNG or WebP · up to 12 MB</small></div>
+            <div class="upload-field"><label>WAV AUDIO URL <span>*</span></label><input name="audio_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-audio.wav" required><small>Direct HTTPS .wav link</small></div>
+            <div class="upload-field"><label>ARTWORK URL <span>OPTIONAL</span></label><input name="cover_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-cover.jpg"><small>Direct HTTPS JPG, PNG or WebP link</small></div>
             <div class="upload-field"><label>MUSIC VIDEO URL <span>OPTIONAL</span></label><input name="video_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-video.mp4"><small>Direct HTTPS link ending in .mp4 · no YouTube/watch-page links</small></div>
-            <div class="upload-field"><label>SYNCED LYRICS <span>OPTIONAL</span></label><input name="lyrics" type="file" accept=".lrc,text/plain" data-role="lyrics"><small>LRC · line-level or word-level timestamps · up to 2 MB</small></div>
+            <div class="upload-field"><label>SYNCED LYRICS URL <span>OPTIONAL</span></label><input name="lyrics_url" type="url" maxlength="1000" placeholder="https://files.catbox.moe/your-lyrics.lrc"><small>Direct HTTPS .lrc or .txt link</small></div>
           </div>
-          <button class="primary-button" type="submit" {% if not storage_ready %}disabled{% endif %}>Save track & upload files <span>↗</span></button>
+          <button class="primary-button" type="submit" {% if not storage_ready %}disabled{% endif %}>Save track & media links <span>↗</span></button>
         </form>
-        <p class="form-note">The WAV is required when creating a new track. Artwork and music videos are optional. WAV, artwork and lyrics upload to Tigris. Music videos use a direct HTTPS .mp4 URL.</p>
+        <p class="form-note">The WAV URL is required before publishing. All media is hosted externally; this site stores only direct URLs. Keep local backups.</p>
       </section>
       <section class="panel tracks-panel">
         <div class="panel-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Track entries</h2></div><span class="panel-index">02</span></div>
@@ -62,23 +58,23 @@
                   <label>ARTIST</label><input name="artist" maxlength="180" value="{{ song.artist }}">
                   <label>DESCRIPTION</label><textarea name="description" rows="3" maxlength="5000">{{ song.description }}</textarea>
                   <div class="media-status">
-                    <span>WAV: {% if song.audio_key %}uploaded{% else %}not uploaded{% endif %}</span>
-                    <span>Artwork: {% if song.cover_key %}uploaded{% else %}not uploaded{% endif %}</span>
+                    <span>WAV: {% if song.audio_url or song.audio_key %}linked{% else %}not linked{% endif %}</span>
+                    <span>Artwork: {% if song.cover_url or song.cover_key %}linked{% else %}not linked{% endif %}</span>
                     <span>MV: {% if song.video_url %}direct URL linked{% elif song.video_key %}legacy Tigris video{% else %}not linked{% endif %}</span>
-                    <span>Lyrics: {% if song.lyrics_key %}uploaded{% else %}not uploaded{% endif %}</span>
+                    <span>Lyrics: {% if song.lyrics_url or song.lyrics_key %}linked{% else %}not linked{% endif %}</span>
                   </div>
                   <div class="upload-fields">
-                    <div class="upload-field"><label>REPLACE WAV</label><input name="audio" type="file" accept=".wav,audio/wav,audio/x-wav" data-role="audio"><small>WAV · up to 150 MB</small></div>
-                    <div class="upload-field"><label>REPLACE ARTWORK</label><input name="cover" type="file" accept="image/jpeg,image/png,image/webp" data-role="cover"><small>JPG, PNG or WebP · up to 12 MB</small></div>
+                    <div class="upload-field"><label>WAV AUDIO URL</label><input name="audio_url" type="url" maxlength="1000" value="{{ song.audio_url or '' }}" placeholder="https://files.catbox.moe/your-audio.wav"><small>Direct HTTPS .wav link</small></div>
+                    <div class="upload-field"><label>ARTWORK URL</label><input name="cover_url" type="url" maxlength="1000" value="{{ song.cover_url or '' }}" placeholder="https://files.catbox.moe/your-cover.jpg"><small>Direct HTTPS image link</small></div>
                     <div class="upload-field"><label>MUSIC VIDEO URL</label><input name="video_url" type="url" maxlength="1000" value="{{ song.video_url or '' }}" placeholder="https://files.catbox.moe/your-video.mp4"><small>Direct HTTPS link ending in .mp4 · leave blank to unlink a direct URL</small></div>
-                    <div class="upload-field"><label>REPLACE SYNCED LYRICS</label><input name="lyrics" type="file" accept=".lrc,text/plain" data-role="lyrics"><small>LRC · line-level or word-level timestamps · up to 2 MB</small></div>
+                    <div class="upload-field"><label>SYNCED LYRICS URL</label><input name="lyrics_url" type="url" maxlength="1000" value="{{ song.lyrics_url or '' }}" placeholder="https://files.catbox.moe/your-lyrics.lrc"><small>Direct HTTPS .lrc or .txt link</small></div>
                   </div>
-                  <button class="small-button save-button" type="submit">Save details & upload selected files</button>
+                  <button class="small-button save-button" type="submit">Save details & media URLs</button>
                 </form>
               </details>
               <div class="track-actions">
                 <form method="post" action="{{ url_for('toggle_publish', song_id=song.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button" type="submit">{% if song.published %}Unpublish{% else %}Publish{% endif %}</button></form>
-                <form method="post" action="{{ url_for('delete_song', song_id=song.id) }}" onsubmit="return confirm('Delete this track entry? Stored Tigris files will remain in your bucket.');"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button" type="submit">Delete</button></form>
+                <form method="post" action="{{ url_for('delete_song', song_id=song.id) }}" onsubmit="return confirm('Delete this track entry? Catbox files will remain online.');"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button" type="submit">Delete</button></form>
               </div>
             </article>
           {% endfor %}
