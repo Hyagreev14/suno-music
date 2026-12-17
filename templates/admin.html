@@ -21,7 +21,7 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}{% endif %}
     {% endwith %}
-    <section class="storage-banner storage-ready"><span class="storage-icon">↗</span><div><strong>Direct media URLs</strong><p>Use direct media URLs for WAV, artwork and MP4. Upload LRC files here; lyrics are stored with each track.</p></div><span class="storage-state">URL MODE</span></section>
+    <section class="storage-banner storage-ready"><span class="storage-icon">↗</span><div><strong>Direct media URLs</strong><p>Use direct media URLs for WAV, artwork and MP4. Upload LRC files here; lyrics are stored with each track.</p></div><span class="storage-state">HYBRID MODE</span></section>
     <div id="upload-notice" class="upload-notice" role="status" aria-live="polite" hidden></div>
     <div class="admin-grid">
       <section class="panel create-panel">
