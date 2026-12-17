@@ -258,7 +258,7 @@ def validate_media_url(value, label, extensions):
     parsed = urlparse(value)
     if (len(value) > 1000 or parsed.scheme != "https" or not parsed.netloc
             or not any(parsed.path.lower().endswith(ext) for ext in extensions)):
-        raise ValueError(f"Enter a direct HTTPS {label} URL ending in {", ".join(extensions)}.")
+        raise ValueError("Enter a direct HTTPS " + label + " URL ending in " + ", ".join(extensions) + ".")
     return value
 
 
