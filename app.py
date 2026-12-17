@@ -262,7 +262,7 @@ def api_upload_song_lyrics(song_id):
         return jsonify({"error": "The LRC file must use UTF-8 encoding."}), 400
     if not lyrics.strip():
         return jsonify({"error": "The LRC file is empty."}), 400
-    if not __import__("re").search(r"\\[\\d{1,3}:\\d{2}(?:\\.\\d{1,3})?\\]", lyrics):
+    if not __import__("re").search(r"\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]", lyrics):
         return jsonify({"error": "No valid LRC line timestamps were found."}), 400
     song.lyrics_text = lyrics
     song.lyrics_url = None
